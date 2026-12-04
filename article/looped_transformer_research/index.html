@@ -28,7 +28,7 @@
 <meta property="og:description" content="Looped Transformer 深度研究报告：从架构对比到设计空间探索  基于 SenseNova Loop-9B 与 Thinking Machines Inkling 2 Mini 的对比分析 研究日期：2026年11月23日 数据截至 2026-11-23。引用标记：[S#] 商汤一手来源，[T#] Thinking Machines &#x2F; HF &#x2F; vLLM &#x2F; Unsloth 一手来">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-11-22T15:00:00.000Z">
-<meta property="article:modified_time" content="2025-12-11T02:30:14.975Z">
+<meta property="article:modified_time" content="2026-12-04T23:02:34.279Z">
 <meta property="article:author" content="Riceball LEE">
 <meta property="article:tag" content="ai">
 <meta property="article:tag" content="llm">
@@ -264,7 +264,7 @@
                   <i class="fa fa-calendar-check-o"></i>
                 </span>
                 <span class="post-meta-item-text">更新于</span>
-                <time title="修改时间：2025-12-11 10:30:14" itemprop="dateModified" datetime="2025-12-11T10:30:14+08:00">2025-12-11</time>
+                <time title="修改时间：2026-12-05 07:02:34" itemprop="dateModified" datetime="2026-12-05T07:02:34+08:00">2026-12-05</time>
               </span>
             <span class="post-meta-item">
               <span class="post-meta-item-icon">
@@ -297,14 +297,14 @@
                 <i class="fa fa-file-word-o"></i>
               </span>
                 <span class="post-meta-item-text">本文字数：</span>
-              <span>30k</span>
+              <span>36k</span>
             </span>
             <span class="post-meta-item" title="阅读时长">
               <span class="post-meta-item-icon">
                 <i class="fa fa-clock-o"></i>
               </span>
                 <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>54 分钟</span>
+              <span>1:05</span>
             </span>
 
         </div>
@@ -321,7 +321,7 @@
 <p>基于 SenseNova Loop-9B 与 Thinking Machines Inkling 2 Mini 的对比分析</p>
 <p>研究日期：2026年11月23日</p>
 <p>数据截至 2026-11-23。引用标记：<code>[S#]</code> 商汤一手来源，<code>[T#]</code> Thinking Machines / HF /<br>
-vLLM / Unsloth 一手来源，<code>[A#]</code> 论文。全部 URL 见 §10.5。标注 <em>(推断)</em> 的内容是我自己的推导，不是官方口径。</p>
+vLLM / Unsloth 一手来源，<code>[A#]</code> 论文，<code>[F#]</code> 2023–2025 权重复制实验（社区与工业，§1.4）。全部 URL 见 §10.5。标注 <em>(推断)</em> 的内容是我自己的推导，不是官方口径。</p>
 </blockquote>
 <hr>
 <h2 id="mu-lu" class="heading-control">目录<a class="heading-anchor" href="#mu-lu" aria-hidden="true"></a></h2>
@@ -360,7 +360,8 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <strong>1.51–1.91×</strong>；把最后 12 层循环只有 <strong>1.24–1.36×</strong>（28 项评测里 27 项中间更好）<code>[T2]</code>。</p>
 <p>换句话说，&quot;深度换参数&quot;是真的，但<strong>深度不是免费的</strong>——这正是本报告第 9 节要问的问题。</p>
 <h3 id="13-xue-shu-mai-luo" class="heading-control">1.3 学术脉络<a class="heading-anchor" href="#13-xue-shu-mai-luo" aria-hidden="true"></a></h3>
-<p>2026 下半年这个方向已经从&quot;论文井喷&quot;进入&quot;量产 + 方法论收敛&quot;。以下是与本报告直接相关的工作：</p>
+<p>2026 下半年这个方向已经从&quot;论文井喷&quot;进入&quot;量产 + 方法论收敛&quot;。以下按时间顺序列出与本报告直接相关的工作。标 <strong>†</strong> 的四行属于相邻的<br>
+<strong>层生长 / 权重复制线</strong>：它们本身不是循环模型，但既是 §1.4 前史的来路，也是 2026 年两条线合流的地方：</p>
 <table>
 <thead>
 <tr>
@@ -378,6 +379,12 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <td><code>[A1]</code></td>
 </tr>
 <tr>
+<td>SOLAR 10.7B (Kim et al.) †</td>
+<td>2023-12</td>
+<td><strong>层生长线的学术源头</strong>：depth up-scaling = 复制层加深 + 继续预训练；只加深不再训练会退化（实验细节见 §1.4）</td>
+<td><code>[A49]</code></td>
+</tr>
+<tr>
 <td>Huginn (Geiping et al.)</td>
 <td>2025-02</td>
 <td>3.5B / 800B tokens；prelude–核心–coda + <strong>input injection</strong>；推理期遍数可超训练值</td>
@@ -388,6 +395,18 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <td>2025-10</td>
 <td><strong>第一代</strong>：1.4B/2.6B，7.7T tokens，<strong>整栈循环 R=4</strong>（无 prelude/coda）+ Q-exit 早退</td>
 <td><code>[A2][P1]</code></td>
+</tr>
+<tr>
+<td>Layer Duplication in LLMs (Eyal et al.) †</td>
+<td>2025-11</td>
+<td>把&quot;复制层&quot;正式化为可测操作：复制注意力层（把最前几层重复 1–2 遍效果最好）<strong>不训练也涨分</strong></td>
+<td><code>[A47]</code></td>
+</tr>
+<tr>
+<td>From Growing to Looping (Kapl et al.) †</td>
+<td>2026-02</td>
+<td><strong>depth growth 与 looping 的机制统一</strong>；对 depth-grown 模型中间块做推理期循环，部分推理原语最高 <strong>2×</strong></td>
+<td><code>[A46]</code></td>
 </tr>
 <tr>
 <td>Parcae (Prairie et al.)</td>
@@ -402,46 +421,28 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <td><code>[A5]</code></td>
 </tr>
 <tr>
-<td>LoopCD (Liu et al.)</td>
-<td>2026-10</td>
-<td>用中间 pass 的&quot;弱-强预测对&quot;做对比解码，<strong>循环次数减半</strong>仍追平全深度，前向 FLOPs <strong>−22.5~48.2%</strong></td>
-<td><code>[A6]</code></td>
+<td>Iso-Depth Laws</td>
+<td>2026-04</td>
+<td>一次循环 ≈ <strong>0.46</strong> 个真层；hyper-connections → <strong>0.65</strong></td>
+<td><code>[A35]</code></td>
 </tr>
 <tr>
-<td>LoopCD (Yu et al.)</td>
-<td>2026-09</td>
-<td><strong>同名但不同论文</strong>（loop-wise contrastive decoding）——引用必须带 arXiv 号</td>
-<td><code>[A7]</code></td>
+<td>STARS</td>
+<td>2026-05</td>
+<td>正则 Jacobian 谱半径 + 随机 loop 采样，专治&quot;循环到某深度见顶后崩塌&quot;</td>
+<td><code>[A42]</code></td>
+</tr>
+<tr>
+<td>LoopUS</td>
+<td>2026-05</td>
+<td>把已有 checkpoint 改造成 encoder→loop→decoder，带<strong>抑制隐状态漂移</strong>的选择门</td>
+<td><code>[A43]</code></td>
 </tr>
 <tr>
 <td>Looped World Models</td>
 <td>2026-06</td>
 <td>首个循环世界模型，最高 <strong>100×</strong> 参数效率</td>
 <td><code>[A8]</code></td>
-</tr>
-<tr>
-<td>SMELT (Wang et al.)</td>
-<td>2026-09</td>
-<td><strong>三预算对齐</strong>（FLOPs / 非嵌入参数 / KV）；循环中间一半层两次，最大 54B</td>
-<td><code>[A9]</code></td>
-</tr>
-<tr>
-<td>There Is No Free Loop</td>
-<td>2026-10</td>
-<td>训练后再加循环往往<strong>不值</strong>推理代价；循环的定价分析</td>
-<td><code>[A10]</code></td>
-</tr>
-<tr>
-<td>Towards Looped Models Done Right, Part I</td>
-<td>2026-10</td>
-<td>把<strong>放置 / 输入注入 / 递归状态组织</strong>三根轴解耦做对照实验</td>
-<td><code>[A11]</code></td>
-</tr>
-<tr>
-<td>Iso-Depth Laws</td>
-<td>2026-04</td>
-<td>一次循环 ≈ <strong>0.46</strong> 个真层；hyper-connections → <strong>0.65</strong></td>
-<td><code>[A35]</code></td>
 </tr>
 <tr>
 <td>Loopie</td>
@@ -456,22 +457,46 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <td><code>[A37]</code></td>
 </tr>
 <tr>
+<td>LoopCD (Yu et al.)</td>
+<td>2026-09</td>
+<td><strong>同名但不同论文</strong>（loop-wise contrastive decoding）——引用必须带 arXiv 号</td>
+<td><code>[A7]</code></td>
+</tr>
+<tr>
+<td>SMELT (Wang et al.)</td>
+<td>2026-09</td>
+<td><strong>三预算对齐</strong>（FLOPs / 非嵌入参数 / KV）；循环中间一半层两次，最大 54B</td>
+<td><code>[A9]</code></td>
+</tr>
+<tr>
+<td>LoopCD (Liu et al.)</td>
+<td>2026-10</td>
+<td>用中间 pass 的&quot;弱-强预测对&quot;做对比解码，<strong>循环次数减半</strong>仍追平全深度，前向 FLOPs <strong>−22.5~48.2%</strong></td>
+<td><code>[A6]</code></td>
+</tr>
+<tr>
+<td>There Is No Free Loop</td>
+<td>2026-10</td>
+<td>训练后再加循环往往<strong>不值</strong>推理代价；循环的定价分析</td>
+<td><code>[A10]</code></td>
+</tr>
+<tr>
+<td>Towards Looped Models Done Right, Part I</td>
+<td>2026-10</td>
+<td>把<strong>放置 / 输入注入 / 递归状态组织</strong>三根轴解耦做对照实验</td>
+<td><code>[A11]</code></td>
+</tr>
+<tr>
 <td>Shared Memory in Looped LMs</td>
 <td>2026-10</td>
 <td><strong>第一遍写 KV、后续只读</strong> → 更好：困惑度 −1.1~1.8，显存 −76~79%</td>
 <td><code>[A38]</code></td>
 </tr>
 <tr>
-<td>STARS</td>
-<td>2026-05</td>
-<td>正则 Jacobian 谱半径 + 随机 loop 采样，专治&quot;循环到某深度见顶后崩塌&quot;</td>
-<td><code>[A42]</code></td>
-</tr>
-<tr>
-<td>LoopUS</td>
-<td>2026-05</td>
-<td>把已有 checkpoint 改造成 encoder→loop→decoder，带<strong>抑制隐状态漂移</strong>的选择门</td>
-<td><code>[A43]</code></td>
+<td>How Depth Growth and Looping Shape ICL (Kapl et al.) †</td>
+<td>2026-10</td>
+<td>层生长与循环共享同一种归纳偏置：<strong>更依赖上下文</strong>，in-context learning 建立得更早、更难被权重记忆挤掉；生长把 early induction heads 向上传播</td>
+<td><code>[A50]</code></td>
 </tr>
 </tbody>
 </table>
@@ -481,6 +506,187 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <p><strong>关于 Ouro 的定位</strong>：它是<strong>第一代</strong>产品级 LoopLM。它证明的是&quot;循环可以在预训练期学会、深度可以变成可控量&quot;，<br>
 <strong>不是</strong>&quot;大跨度多遍在 9B 以上仍然划算&quot;——它的 1.4B/2.6B 规模、非等算力的对照口径、以及从未扫过 span 这三点，使它对本报告 §9 的假说<br>
 <strong>既不支持也不反驳</strong>。详见 §2.5。</p>
+<h3 id="14-qian-shi-zhi-jie-fu-zhi-quan-zhong-de-shi-yan-20232025" class="heading-control">1.4 前史：直接复制权重的实验（2023–2025）<a class="heading-anchor" href="#14-qian-shi-zhi-jie-fu-zhi-quan-zhong-de-shi-yan-20232025" aria-hidden="true"></a></h3>
+<p>我记得在循环架构进入论文之前，&quot;让一段层多跑一遍&quot;这件事最早是被一批公开的权重实验演示出来的。做法极其粗糙：<strong>不训练、不改一个权重，只把 checkpoint 里的某几层复制一份插进网络。</strong></p>
+<p>就执行方式而言，这就是循环——同一段权重连续执行两遍。两者的差别只在参数怎么处理：复制出来的层是各自独立的参数，参数量和文件体积随之变大；循环架构让多遍共享同一份权重，参数量不变（本节末尾会回到这个差别）。多出来的开销正比于被复制的层有多宽：<br>
+RYS-XLarge 多 7 层，72B → 78B，权重与每 token 的计算各约 +8% <code>[F1]</code>；<br>
+<code>Meta-Llama-3-120B</code> 多 60 层，70B → 122B，权重文件约 140 GB → 244 GB <code>[F2]</code>。而把这些模型做出来几乎不花钱：只改推理时的层序列，一次梯度也不跑——RYS-XLarge 的全部实验跑在两张 RTX 4090 上 <code>[F1]</code>。门槛这么低，才能回答一个更基本的问题：<strong>如果被复制出来的层与原层逐位相同，模型只是多执行一遍，结果会变好吗？</strong></p>
+<table>
+<thead>
+<tr>
+<th>实验</th>
+<th>时间</th>
+<th>做法</th>
+<th>参数</th>
+<th>一句话结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>alpindale/goliath-120b</code></td>
+<td>2023-11</td>
+<td>两个 Llama-2-70B 微调版按 16 层交替拼接，前者的第 16 层输出直接喂给后者的第 8 层</td>
+<td>70B+70B → 120B</td>
+<td>重点不是分数，而是&quot;它竟然能跑&quot;——层之间比想象中可换 <code>[F3]</code></td>
+</tr>
+<tr>
+<td><strong>SOLAR 10.7B</strong>（NAACL 2024 Industry）</td>
+<td>2023-12</td>
+<td>这条线的<strong>学术源头</strong>，作者称之为 depth up-scaling（DUS）：复制层加深 + 继续预训练。具体是 32 层的基座，<strong>去掉原模型最后 m 层与副本最前 m 层</strong>再拼成 48 层（m=8）</td>
+<td>Mistral-7B 权重 → <strong>10.7B</strong></td>
+<td>论文明说&quot;只加深、不再训练会退化&quot;；配上继续预训练后 H6 66.04 &gt; Mistral 7B 的 60.97 <code>[A49]</code></td>
+</tr>
+<tr>
+<td><code>mlabonne/Meta-Llama-3-120B-Instruct</code></td>
+<td>2024-05</td>
+<td>MergeKit <code>passthrough</code> 自融合：Llama-3-70B 的 80 层里<strong>复制 60 层</strong> → 140 层</td>
+<td>70B → <strong>122B</strong>（F16 权重约 140 → 244 GB）</td>
+<td>创意写作榜上与 GPT-4 Turbo 同档；作者自己标注&quot;其他任务会变差，谨慎使用&quot; <code>[F2]</code></td>
+</tr>
+<tr>
+<td><code>dnhkng/RYS-XLarge</code></td>
+<td>2024-08 提交、09 出分</td>
+<td>calme-2.1-qwen2-72b 的层 45–51 <strong>整块再跑一遍</strong>（作者记作 (i=45, j=52)），零梯度、零微调</td>
+<td>72B → <strong>78B</strong>（拷贝逐位相同）</td>
+<td>Open LLM Leaderboard v2 均分 44.75（+2.61），<strong>当时排名第 1</strong> <code>[F1]</code></td>
+</tr>
+<tr>
+<td>ELYZA Llama-3-ELYZA-JP-120B</td>
+<td>2024-09 公布（技术文 2024-11 / 2025-01）</td>
+<td>同样用 <code>passthrough</code>：80 → 140 层；随后做 ~150–160B tokens 的日语继续预训练 + ~10 万例 SFT</td>
+<td>70B → <strong>122B</strong></td>
+<td><strong>只复制不训练时反而 −3.7%</strong>；补训练后三个日语榜全面高于同法的 70B 版 <code>[F4]</code></td>
+</tr>
+</tbody>
+</table>
+<h4 id="shou-yi-de-xing-zhuang-zhi-you-xu-yao-duo-zou-ji-bu-de-ren-wu-shang-zhang" class="heading-control">收益的形状：只有&quot;需要多走几步&quot;的任务上涨<a class="heading-anchor" href="#shou-yi-de-xing-zhuang-zhi-you-xu-yao-duo-zou-ji-bu-de-ren-wu-shang-zhang" aria-hidden="true"></a></h4>
+<p>下面三组数字的训练量与榜单不同，不能横向比较；放在一起是因为它们给出了<strong>同一种形状</strong>。</p>
+<p><strong>（a）零训练：只有需要串行步数的任务上涨</strong> —— RYS-XLarge，72B→78B，一个权重都没改 <code>[F1]</code>：</p>
+<table>
+<thead>
+<tr>
+<th>基准</th>
+<th>考什么</th>
+<th>Δ vs 基座</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MuSR</td>
+<td>多步串行推理</td>
+<td><strong>+17.72</strong></td>
+</tr>
+<tr>
+<td>MATH Lvl 5</td>
+<td>数学</td>
+<td>+8.16</td>
+</tr>
+<tr>
+<td>BBH</td>
+<td>混合推理</td>
+<td>+2.51</td>
+</tr>
+<tr>
+<td>GPQA</td>
+<td>科学知识 + 推理</td>
+<td>+2.58</td>
+</tr>
+<tr>
+<td>MMLU-PRO</td>
+<td>知识面</td>
+<td><strong>+0.31</strong></td>
+</tr>
+<tr>
+<td>IFEval</td>
+<td>指令格式遵循</td>
+<td><strong>−2.05</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>（b）复制 + 继续预训练：涨得更广，但形状不变</strong> —— SOLAR 10.7B 与它的基座权重同源（Mistral 7B 的权重装进 32 层结构，再加深到 48 层），Open LLM Leaderboard 分数 <code>[A49]</code>：</p>
+<table>
+<thead>
+<tr>
+<th>基准</th>
+<th>SOLAR 10.7B</th>
+<th>Mistral 7B</th>
+<th>Δ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GSM8K</td>
+<td>55.50</td>
+<td>37.83</td>
+<td><strong>+17.67</strong></td>
+</tr>
+<tr>
+<td>Winogrande</td>
+<td>83.66</td>
+<td>78.37</td>
+<td>+5.29</td>
+</tr>
+<tr>
+<td>ARC</td>
+<td>61.95</td>
+<td>59.98</td>
+<td>+1.97</td>
+</tr>
+<tr>
+<td>TruthfulQA</td>
+<td>45.04</td>
+<td>42.15</td>
+<td>+2.89</td>
+</tr>
+<tr>
+<td>HellaSwag</td>
+<td>84.60</td>
+<td>83.31</td>
+<td>+1.29</td>
+</tr>
+<tr>
+<td>MMLU</td>
+<td>65.48</td>
+<td>64.16</td>
+<td><strong>+1.32</strong></td>
+</tr>
+<tr>
+<td>H6 均分</td>
+<td>66.04</td>
+<td>60.97</td>
+<td>+5.07</td>
+</tr>
+</tbody>
+</table>
+<p><strong>（c）不做继续训练就会退化</strong> —— ELYZA <code>[F4]</code>：</p>
+<ul>
+<li>同样 80 → 140 层、<strong>不做任何训练</strong>：ELYZA-Tasks-100（日语指令任务，5 分制）<strong>−3.7%</strong>，并直接写明&quot;单纯放大并不能超过原模型&quot;——与 <code>[F2]</code> 的正面结论互相矛盾。</li>
+<li>把复制当作<strong>初始化</strong>、再喂 ~150–160B tokens 继续预训练：140 层版的 loss 在<br>
+3×10²¹ FLOPs 之后压过 70B 版；指令微调后 Japanese MT-Bench <strong>9.24/10</strong>、<br>
+ELYZA-Tasks-100 <strong>4.09/5</strong>，分类里 <strong>Math 涨幅最大</strong>（厂商自报，权重未公开）。</li>
+<li>失败模式：<strong>对相邻层做加权平均</strong>造出&quot;10.5 层&quot;会让输出崩成 <code>!!!!!</code>；把两种不同复制配置长出来的模型再 merge 也会退化；被复制的层区间<strong>尽量不重叠</strong>时性质最好。</li>
+</ul>
+<p>三组共同指向同一件事：<strong>涨的都是需要串行推理步数的任务（多步推理、数学），基本不动的是事实知识，转负的是指令格式遵循。</strong></p>
+<h4 id="wei-shi-mo-shi-zhe-ge-xing-zhuang" class="heading-control">为什么是这个形状<a class="heading-anchor" href="#wei-shi-mo-shi-zhe-ge-xing-zhuang" aria-hidden="true"></a></h4>
+<ol>
+<li><strong>复制买到的是执行步数，不是容量。</strong> 拷贝与原层逐位相同，等于参数量翻倍而信息量 <strong>0</strong>，于是能改善的只有&quot;需要多做几步串联&quot;的任务（MuSR +17.7、MATH +8.2、GSM8K +17.7）；事实存在权重里，多跑一遍不会多装下任何东西（MMLU-PRO +0.31，GPQA 只 +2.6）。同一结论在 2026 年有了官方版本：Inkling 2 Mini 的知识类基准对遍数几乎不敏感 <code>[T2]</code>（§5）。</li>
+<li><strong>必须整块，且位置要在中段。</strong> 只复制一层、或复制的层数太少，几乎总是变差——中间那些层是一个必须完整执行的电路（circuit），不是&quot;同一个操作随便再跑一次&quot;<code>[F1]</code>。复制最前面几层和最后约 20 层普遍变差：末尾层负责把内部表征翻译回输出格式，重复它最先伤到的就是指令遵循（IFEval −2.05）。实验室给出的定价同向——<br>
+循环中间 12 层的等效算力增益 1.51–1.91×，循环最后 12 层只有 1.24–1.36× <code>[T2]</code>。</li>
+<li><strong>退化主要来自接缝（seam）的分布错配。</strong> 接缝指复制段与网络其余部分相接的那一处。每一层在训练时只见过&quot;前一层输出&quot;的统计分布，接缝却把它换成了另一层的输出。<br>
+SOLAR 对此的解释最具体：把整个栈重复一遍会让接缝两侧的层相距最远，所以他们故意<strong>牺牲首尾各 8 层</strong>，让接缝两端的原层下标尽量靠近，换来继续预训练阶段的快速恢复 <code>[A49]</code>；ELYZA 的&quot;平均相邻层即崩溃&quot;是同一现象的极端版本 <code>[F4]</code>。循环模型里这个现象叫输入分布漂移 / ripeness <code>[A15]</code>，而 Inkling 的<br>
+“每一遍都从 prelude 出发、遍间只靠 message 通信”（§4.2）正是针对接缝的设计。</li>
+</ol>
+<blockquote>
+<p>口径提示：上述三组不可横向比较——训练量、语言、榜单都不同；ELYZA 的数字是厂商自报且权重未公开；SOLAR 的对照并非等算力，其 m=8 也未经调参（作者自列的局限）；<br>
+Open LLM Leaderboard v2 本身已于 2025-03 退役。</p>
+</blockquote>
+<h4 id="ta-yu-xun-huan-jia-gou-shi-shi-mo-guan-xi" class="heading-control">它与循环架构是什么关系<a class="heading-anchor" href="#ta-yu-xun-huan-jia-gou-shi-shi-mo-guan-xi" aria-hidden="true"></a></h4>
+<p>这批实验属于 <strong>depth growth / upcycling</strong>：复制出来的层是<strong>新的独立参数</strong>，而循环 Transformer 让同一段权重跨深度共享、参数量不变——<strong>执行方式相同，只是参数共不共享</strong>；省下的是权重体积与显存，每 token 的计算照样要付（§8）。两条线直到 2026 年才在机制层面接上：对 depth-grown 模型的中间块做<strong>推理期循环</strong>，某些推理原语的准确率最高提升到 <strong>2×</strong>，而这个模型从未被训练过去循环；两类模型的深度签名也收敛（都表现为更依赖后段层，并出现与循环/生长块对齐的重复模式）<code>[A46]</code>。同组工作的另一篇给出了共享的归纳偏置：生长与循环的模型都<strong>更依赖上下文</strong>，<br>
+in-context learning 建立得更早、也更难被&quot;写进权重&quot;挤掉，并更依赖 induction heads <code>[A50]</code>。</p>
+<p>这条线的证据价值在于它不需要训练，也不引入任何新信息：拷贝与原层逐位相同，只多了一遍计算，因此增益只能记在&quot;多执行的那一遍&quot;头上，不能记在新增参数头上——<br>
+这正是 §1.2 核心命题最早的、零训练的版本。第二代循环模型也在直接沿用同一个操作：<br>
+Ouro 的 2.6B 就是由 1.4B upcycle（复制层）得到的（§2.5）。</p>
+<p>社区这条线到 2026 年仍在更新（RYS II 在 Qwen3.5-27B 上重复层，2026-03）<code>[F1]</code>；不过作者对&quot;为什么有效&quot;给出的&quot;通用语言&quot;解释属于未评审的个人猜测，不宜作为证据引用。</p>
 <hr>
 <h2 id="2-ji-chu" class="heading-control">2. 基础<a class="heading-anchor" href="#2-ji-chu" aria-hidden="true"></a></h2>
 <h3 id="21-biao-zhun-transformer-de-ping-jing" class="heading-control">2.1 标准 Transformer 的瓶颈<a class="heading-anchor" href="#21-biao-zhun-transformer-de-ping-jing" aria-hidden="true"></a></h3>
@@ -898,7 +1104,7 @@ BF16 下 24 层合计约 <strong>25 MiB/序列</strong>，与上下文长度无�
 Inkling 沿用 Inkling 2 Small 的 <strong>Attention Residuals</strong>（Kimi，<code>[A19]</code>）——<br>
 每 6 层算一个 block，一趟 pass 恰好产生 2 个 block，每个子层用<br>
 <strong>自己的 learned query</strong> 去读这 2 个 block <code>[T9]</code>。</p>
-<h4 id="men-kong-ji-zhi-xiu-ding-yuan-wen-gong-shi-you-wu" class="heading-control">门控机制（修订：原文公式有误）<a class="heading-anchor" href="#men-kong-ji-zhi-xiu-ding-yuan-wen-gong-shi-you-wu" aria-hidden="true"></a></h4>
+<h4 id="men-kong-ji-zhi" class="heading-control">门控机制<a class="heading-anchor" href="#men-kong-ji-zhi" aria-hidden="true"></a></h4>
 <p>从第 2 遍开始，每个循环子层的输入（注意力的 Q / K / V 输入 + MLP 输入）各自获得一条 message，由 <strong>rank-64 控制器</strong>融合：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">h   = W_down · [ rms(input) ; rms(message) ]        # rank-64 瓶颈</span><br><span class="line">out = (1 − tanh(W_forget · h)) ⊙ input + tanh(W_gain · h) ⊙ message</span><br></pre></td></tr></table></figure>
 <p>来源：<code>[T9]</code>（vLLM 给出参考实现原式），<code>loop_gate_rank = 64</code> <code>[T7]</code>。</p>
@@ -1017,7 +1223,7 @@ kernel 层面，而不是 FLOPs 层面。</p>
 <p>SenseNova 有 10 家以上国产芯片 Day-0（壁仞、光本位、寒武纪、海光、昆仑芯、摩尔线程、沐曦、昇腾、曦望、曦智）<code>[S4]</code>。但要注意措辞：<br>
 vLLM（PR #64832）、SGLang（PR #47281）、llama.cpp（PR #32588）<strong>截至 2026-11-23<br>
 均未合并</strong>，官方 HF 路径需要 <code>trust_remote_code</code> 或专用 llama.cpp fork <code>[S9][S10][S11][S12]</code>。（详见 §10.3。）</p>
-<h3 id="63-benchmark-shang-de-yan-zheng-xiu-ding-bu-harness-yu-zhen-shi-sheng-zhe" class="heading-control">6.3 Benchmark 上的验证（修订：补 harness 与真实胜者）<a class="heading-anchor" href="#63-benchmark-shang-de-yan-zheng-xiu-ding-bu-harness-yu-zhen-shi-sheng-zhe" aria-hidden="true"></a></h3>
+<h3 id="63-benchmark-shang-de-yan-zheng" class="heading-control">6.3 Benchmark 上的验证<a class="heading-anchor" href="#63-benchmark-shang-de-yan-zheng" aria-hidden="true"></a></h3>
 <p>TML 模型卡与博客的对照（SenseNova 也在同一张表里）<code>[T1][T2]</code>：</p>
 <table>
 <thead>
@@ -1253,7 +1459,7 @@ GAIA 69.90——<strong>harness 与任务分布的差异足以淹没模型间差
 <p>绝对值都低估了官方数字（引擎预留、ViT / MTP draft / 激活 / 碎片化，约 3–4 GiB 固定开销 <em>(推断)</em>），所以应该看<strong>随上下文的增量</strong>：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">官方增量（8-bit KV）  64K→128K: +2 GiB   128K→256K: +3 GiB</span><br><span class="line">14 槽预测             64K→128K: +1.86    128K→256K: +3.72   ← 吻合</span><br><span class="line"> 8 槽预测             64K→128K: +1.06    128K→256K: +2.12   ← 偏低</span><br><span class="line"></span><br><span class="line">官方增量（4-bit KV）  64K→128K: +1 GiB   128K→256K: +2 GiB</span><br><span class="line">14 槽预测             64K→128K: +0.93    128K→256K: +1.86   ← 吻合更好</span><br></pre></td></tr></table></figure>
 <p>增量与 14 槽线性一致 → 确认 <strong>per-visit cache</strong> 是实际行为。</p>
-<h3 id="73-dui-bi-jie-lun-xiu-ding" class="heading-control">7.3 对比结论（修订）<a class="heading-anchor" href="#73-dui-bi-jie-lun-xiu-ding" aria-hidden="true"></a></h3>
+<h3 id="73-dui-bi-jie-lun" class="heading-control">7.3 对比结论<a class="heading-anchor" href="#73-dui-bi-jie-lun" aria-hidden="true"></a></h3>
 <table>
 <thead>
 <tr>
@@ -1907,6 +2113,30 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 <li><code>[A43]</code> LoopUS: Recasting Pretrained LLMs into Looped Latent Refinement Models — <a href="https://arxiv.org/abs/2605.11011">https://arxiv.org/abs/2605.11011</a></li>
 <li><code>[A44]</code> Improving Test-Time Scaling with Adaptive Looped Transformers（TaH²） — <a href="https://arxiv.org/abs/2609.35748">https://arxiv.org/abs/2609.35748</a></li>
 <li><code>[A45]</code> LoopFormer: Elastic-Depth Looped Transformers via Shortcut Modulation — <a href="https://arxiv.org/abs/2602.11451">https://arxiv.org/abs/2602.11451</a></li>
+<li><code>[A46]</code> From Growing to Looping: A Unified View of Iterative Computation in LLMs（ICML 2026）<br>
+<a href="https://arxiv.org/abs/2602.16490">https://arxiv.org/abs/2602.16490</a></li>
+<li><code>[A47]</code> Eyal, Dershowitz &amp; Bar：Layer Duplication in LLMs（EMNLP 2025 Findings）<br>
+<a href="https://aclanthology.org/2025.findings-emnlp.967/">https://aclanthology.org/2025.findings-emnlp.967/</a></li>
+<li><code>[A48]</code> Stacking Your Transformers: A Closer Look at Model Growth for Efficient LLM<br>
+Pre-Training（对复制/堆叠层类生长方法的系统评测） — <a href="https://arxiv.org/abs/2405.15319">https://arxiv.org/abs/2405.15319</a></li>
+<li><code>[A49]</code> SOLAR 10.7B: Scaling LLMs with Simple yet Effective Depth Up-Scaling<br>
+（NAACL 2024 Industry；DUS 构造、seam 解释、H6 分数表） — <a href="https://arxiv.org/abs/2312.15166">https://arxiv.org/abs/2312.15166</a></li>
+<li><code>[A50]</code> How Depth Growth and Looping Shape In-Context Learning in Language Models<br>
+— <a href="https://arxiv.org/abs/2610.31421">https://arxiv.org/abs/2610.31421</a></li>
+</ul>
+<p><strong>前史：社区权重复制实验（F）</strong></p>
+<ul>
+<li><code>[F1]</code> dnhkng/RYS-XLarge 模型卡（零训练，复制层 45–51，72B→78B）<br>
+<a href="https://huggingface.co/dnhkng/RYS-XLarge">https://huggingface.co/dnhkng/RYS-XLarge</a>；作者长文（(i, j) 穷举热力图、单层复制无效、完整评测表）<a href="https://dnhkng.github.io/posts/rys/">https://dnhkng.github.io/posts/rys/</a>；续作 RYS II（2026-03，Qwen3.5-27B）<br>
+<a href="https://dnhkng.github.io/posts/rys-ii/">https://dnhkng.github.io/posts/rys-ii/</a></li>
+<li><code>[F2]</code> mlabonne/Meta-Llama-3-120B-Instruct（MergeKit <code>passthrough</code> 配置、122B / F16、评测口径与局限）<a href="https://huggingface.co/mlabonne/Meta-Llama-3-120B-Instruct">https://huggingface.co/mlabonne/Meta-Llama-3-120B-Instruct</a>；<br>
+Benjamin Marie 的复现与负面结果分析（复制/重排/删层大多伤性能，微调可部分恢复）<br>
+<a href="https://kaitchup.substack.com/p/from-llama-3-70b-to-120b-how-to-self">https://kaitchup.substack.com/p/from-llama-3-70b-to-120b-how-to-self</a></li>
+<li><code>[F3]</code> Alpindale/goliath-120b（2023-11，两个 Llama-2-70B 微调版按 16 层交替拼接）<br>
+<a href="https://huggingface.co/Alpindale/goliath-120b">https://huggingface.co/Alpindale/goliath-120b</a>；拼接结构解析见 <code>[F1]</code> 长文 Clue #2</li>
+<li><code>[F4]</code> ELYZA：Llama-3-ELYZA-JP-120B 与 Depth Up-Scaling 技术回顾（2024-11 日文 / 2025-01 英文；零训练 −3.7%、CPT 损失曲线、平均相邻层导致输出崩溃、MT-Bench 9.24 / Tasks-100 4.09）<br>
+<a href="https://zenn.dev/elyza/articles/7ece3e73ff35f4">https://zenn.dev/elyza/articles/7ece3e73ff35f4</a> ／ <a href="https://zenn.dev/elyza/articles/b5384f5271ba88">https://zenn.dev/elyza/articles/b5384f5271ba88</a>；<br>
+GENIAC 成果公告（~150B tokens 日语 CPT、三个日语榜）<a href="https://prtimes.jp/main/html/rd/p/000000053.000047565.html">https://prtimes.jp/main/html/rd/p/000000053.000047565.html</a></li>
 </ul>
 <p><strong>文献聚合清单（第三方维护）</strong></p>
 <ul>
@@ -1956,8 +2186,8 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
       <footer class="post-footer">
           
           <div class="post-tags">
-              <a href="/tags/ai/" rel="tag"><i class="fa fa-tag"></i> ai</a>
               <a href="/tags/thinking/" rel="tag"><i class="fa fa-tag"></i> thinking</a>
+              <a href="/tags/ai/" rel="tag"><i class="fa fa-tag"></i> ai</a>
               <a href="/tags/llm/" rel="tag"><i class="fa fa-tag"></i> llm</a>
               <a href="/tags/transformer/" rel="tag"><i class="fa fa-tag"></i> transformer</a>
           </div>
@@ -2056,7 +2286,7 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 
       <!--noindex-->
       <div class="post-toc-wrap sidebar-panel">
-          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#looped-transformer-shen-du-yan-jiu-bao-gao-cong-jia-gou-dui-bi-dao-she-ji-kong-jian-tan-suo"><span class="nav-number">1.</span> <span class="nav-text">Looped Transformer 深度研究报告：从架构对比到设计空间探索</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#mu-lu"><span class="nav-number">1.1.</span> <span class="nav-text">目录</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-yin-yan"><span class="nav-number">1.2.</span> <span class="nav-text">1. 引言</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#11-shi-jian-xian"><span class="nav-number">1.2.1.</span> <span class="nav-text">1.1 时间线</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#12-ta-men-gong-tong-yan-zheng-le-shi-mo-yi-ji-dai-jia"><span class="nav-number">1.2.2.</span> <span class="nav-text">1.2 它们共同验证了什么（以及代价）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#13-xue-shu-mai-luo"><span class="nav-number">1.2.3.</span> <span class="nav-text">1.3 学术脉络</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-ji-chu"><span class="nav-number">1.3.</span> <span class="nav-text">2. 基础</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#21-biao-zhun-transformer-de-ping-jing"><span class="nav-number">1.3.1.</span> <span class="nav-text">2.1 标准 Transformer 的瓶颈</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#22-looped-transformer-de-he-xin-si-xiang"><span class="nav-number">1.3.2.</span> <span class="nav-text">2.2 Looped Transformer 的核心思想</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#23-san-ge-guan-jian-gai-nian"><span class="nav-number">1.3.3.</span> <span class="nav-text">2.3 三个关键概念</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#24-liang-ge-mo-xing-zai-kua-du-bian-shu-pu-xi-shang-de-wei-zhi"><span class="nav-number">1.3.4.</span> <span class="nav-text">2.4 两个模型在&quot;跨度 × 遍数&quot;谱系上的位置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#25-ouro-gai-bu-gai-suan-jia-zu-cheng-yuan-gai-dan-an-di-yi-dai-yin-yong"><span class="nav-number">1.3.5.</span> <span class="nav-text">2.5 Ouro 该不该算家族成员？——该，但按&quot;第一代&quot;引用</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#ta-zheng-ming-le-shi-mo-zhi-de-xi-shou"><span class="nav-number">1.3.5.1.</span> <span class="nav-text">它证明了什么（值得吸收）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ta-de-zheng-ju-bian-jie-bu-neng-zuo-wei-xiao-guo-zheng-ju-yin-yong"><span class="nav-number">1.3.5.2.</span> <span class="nav-text">它的证据边界（不能作为效果证据引用）</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-quan-jing-dui-bi"><span class="nav-number">1.4.</span> <span class="nav-text">3. 全景对比</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#31-ji-ben-gui-ge"><span class="nav-number">1.4.1.</span> <span class="nav-text">3.1 基本规格</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#32-shu-ju-liu-lu-jing"><span class="nav-number">1.4.2.</span> <span class="nav-text">3.2 数据流路径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#33-xun-lian-ce-lve-cha-yi"><span class="nav-number">1.4.3.</span> <span class="nav-text">3.3 训练策略差异</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#34-kua-pass-tuo-pu-yu-cache-yu-yi"><span class="nav-number">1.4.4.</span> <span class="nav-text">3.4 跨 pass 拓扑与 cache 语义</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-loop-nei-bu-ji-zhi-shen-du-pou-xi"><span class="nav-number">1.5.</span> <span class="nav-text">4. Loop 内部机制深度剖析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#41-sensenova-chuan-lian-xun-huan-shuang-liu-mhc"><span class="nav-number">1.5.1.</span> <span class="nav-text">4.1 SenseNova：串联循环 + 双流 mHC</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-jian-jian-dan-chuan-lian"><span class="nav-number">1.5.1.1.</span> <span class="nav-text">循环间：简单串联</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-nei-shuang-liu-mhc-bao-hu-xin-xi-liu"><span class="nav-number">1.5.1.2.</span> <span class="nav-text">循环内：双流 mHC 保护信息流</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hun-he-zhu-yi-li"><span class="nav-number">1.5.1.3.</span> <span class="nav-text">混合注意力</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#zhu-gan-yu-gong-cheng-shi-xian"><span class="nav-number">1.5.1.4.</span> <span class="nav-text">主干与工程实现</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#42-inkling-2-mini-bing-hang-can-kao-xun-huan-men-kong-xiao-xi-chuan-di"><span class="nav-number">1.5.2.</span> <span class="nav-text">4.2 Inkling 2 Mini：并行参考循环 + 门控消息传递</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-jian-kua-pass-xiao-xi-chuan-di"><span class="nav-number">1.5.2.1.</span> <span class="nav-text">循环间：跨 Pass 消息传递</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#men-kong-ji-zhi-xiu-ding-yuan-wen-gong-shi-you-wu"><span class="nav-number">1.5.2.2.</span> <span class="nav-text">门控机制（修订：原文公式有误）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hua-dong-chuang-kou-ceng-de-te-shu-chu-li"><span class="nav-number">1.5.2.3.</span> <span class="nav-text">滑动窗口层的特殊处理</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#zhu-yi-li-de-qi-ta-xi-jie"><span class="nav-number">1.5.2.4.</span> <span class="nav-text">注意力的其他细节</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#dspark-cao-gao-mo-xing"><span class="nav-number">1.5.2.5.</span> <span class="nav-text">DSpark 草稿模型</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ke-bian-xun-huan-ci-shu-tmld24varloopresearch"><span class="nav-number">1.5.2.6.</span> <span class="nav-text">可变循环次数：TML-d24-varloop-research</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-guan-jian-wen-ti-54b-shi-zen-mo-suan-chu-lai-de"><span class="nav-number">1.6.</span> <span class="nav-text">5. 关键问题：5.4B 是怎么算出来的</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#wen-ti"><span class="nav-number">1.6.1.</span> <span class="nav-text">问题</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#jie-da"><span class="nav-number">1.6.2.</span> <span class="nav-text">解答</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#xun-huan-ceng-wei-shi-mo-mei-ci-zhi-gong-xian-10b"><span class="nav-number">1.6.3.</span> <span class="nav-text">循环层为什么每次只贡献 ~1.0B</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#zhong-yao-tui-lun"><span class="nav-number">1.6.4.</span> <span class="nav-text">重要推论</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-you-lie-zhi-zheng-ji-zhi-jia-shuo-yu-benchmark-zheng-ju"><span class="nav-number">1.7.</span> <span class="nav-text">6. 优劣之争：机制假说与 Benchmark 证据</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#61-wei-shi-mo-zhi-jue-shang-cao-gao-zhi-shi-geng-you-yue"><span class="nav-number">1.7.1.</span> <span class="nav-text">6.1 为什么直觉上&quot;草稿纸式&quot;更优越？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#62-dan-shen-jing-shi-bing-fei-yi-wu-shi-chu"><span class="nav-number">1.7.2.</span> <span class="nav-text">6.2 但深井式并非一无是处</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#63-benchmark-shang-de-yan-zheng-xiu-ding-bu-harness-yu-zhen-shi-sheng-zhe"><span class="nav-number">1.7.3.</span> <span class="nav-text">6.3 Benchmark 上的验证（修订：补 harness 与真实胜者）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#64-zong-jie-liang-zhong-du-zhu"><span class="nav-number">1.7.4.</span> <span class="nav-text">6.4 总结：两种赌注</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-kv-cache-jing-que-ji-suan"><span class="nav-number">1.8.</span> <span class="nav-text">7. KV Cache 精确计算</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#70-san-ge-kou-jing-qian-ti"><span class="nav-number">1.8.1.</span> <span class="nav-text">7.0 三个口径前提</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-inkling-2-mini-q8_0"><span class="nav-number">1.8.2.</span> <span class="nav-text">7.1 Inkling 2 Mini @ Q8_0</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-sensenova-loop-9b-q8_0"><span class="nav-number">1.8.3.</span> <span class="nav-text">7.2 SenseNova Loop-9B @ Q8_0</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#73-dui-bi-jie-lun-xiu-ding"><span class="nav-number">1.8.4.</span> <span class="nav-text">7.3 对比结论（修订）</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-su-du-cha-yi-san-ge-regime-yu-shi-ce-mao-dian"><span class="nav-number">1.9.</span> <span class="nav-text">8. 速度差异：三个 regime 与实测锚点</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#81-yong-flops-dai-li-zhi-shi-di-yi-ceng"><span class="nav-number">1.9.1.</span> <span class="nav-text">8.1 用 FLOPs 代理只是第一层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#82-regime-yi-duan-shang-xia-wen-batch1-dai-kuan-zhu-dao-tui-duan"><span class="nav-number">1.9.2.</span> <span class="nav-text">8.2 Regime 一：短上下文、batch&#x3D;1 —— 带宽主导 (推断)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#83-regime-er-chang-shang-xia-wen-kv-du-qu-zhu-dao-tui-duan-yong-7-de-cao-shu"><span class="nav-number">1.9.3.</span> <span class="nav-text">8.3 Regime 二：长上下文 —— KV 读取主导 (推断，用 §7 的槽数)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#84-regime-san-shi-ce-shu-zi"><span class="nav-number">1.9.4.</span> <span class="nav-text">8.4 Regime 三：实测数字</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-kai-fang-wen-ti"><span class="nav-number">1.10.</span> <span class="nav-text">9. 开放问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-fu-lu-shu-ju-shu-yu-yu-lai-yuan"><span class="nav-number">1.11.</span> <span class="nav-text">10. 附录：数据、术语与来源</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#101-ji-zhun-ce-shi-shu-ju-hui-zong"><span class="nav-number">1.11.1.</span> <span class="nav-text">10.1 基准测试数据汇总</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#102-sensenova-loop9b-zheng-shi-ban-vs-preview"><span class="nav-number">1.11.2.</span> <span class="nav-text">10.2 SenseNova Loop-9B 正式版 vs Preview</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#103-bu-shu-sheng-tai-dui-bi-jie-zhi-20261123"><span class="nav-number">1.11.3.</span> <span class="nav-text">10.3 部署生态对比（截至 2026-11-23）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#104-guan-jian-shu-yu-biao"><span class="nav-number">1.11.4.</span> <span class="nav-text">10.4 关键术语表</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#105-can-kao-lai-yuan-quan-bu-dai-url"><span class="nav-number">1.11.5.</span> <span class="nav-text">10.5 参考来源（全部带 URL）</span></a></li></ol></li></ol></li></ol></div>
+          <div class="post-toc motion-element"><ol class="nav"><li class="nav-item nav-level-1"><a class="nav-link" href="#looped-transformer-shen-du-yan-jiu-bao-gao-cong-jia-gou-dui-bi-dao-she-ji-kong-jian-tan-suo"><span class="nav-number">1.</span> <span class="nav-text">Looped Transformer 深度研究报告：从架构对比到设计空间探索</span></a><ol class="nav-child"><li class="nav-item nav-level-2"><a class="nav-link" href="#mu-lu"><span class="nav-number">1.1.</span> <span class="nav-text">目录</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#1-yin-yan"><span class="nav-number">1.2.</span> <span class="nav-text">1. 引言</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#11-shi-jian-xian"><span class="nav-number">1.2.1.</span> <span class="nav-text">1.1 时间线</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#12-ta-men-gong-tong-yan-zheng-le-shi-mo-yi-ji-dai-jia"><span class="nav-number">1.2.2.</span> <span class="nav-text">1.2 它们共同验证了什么（以及代价）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#13-xue-shu-mai-luo"><span class="nav-number">1.2.3.</span> <span class="nav-text">1.3 学术脉络</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#14-qian-shi-zhi-jie-fu-zhi-quan-zhong-de-shi-yan-20232025"><span class="nav-number">1.2.4.</span> <span class="nav-text">1.4 前史：直接复制权重的实验（2023–2025）</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#shou-yi-de-xing-zhuang-zhi-you-xu-yao-duo-zou-ji-bu-de-ren-wu-shang-zhang"><span class="nav-number">1.2.4.1.</span> <span class="nav-text">收益的形状：只有&quot;需要多走几步&quot;的任务上涨</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#wei-shi-mo-shi-zhe-ge-xing-zhuang"><span class="nav-number">1.2.4.2.</span> <span class="nav-text">为什么是这个形状</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ta-yu-xun-huan-jia-gou-shi-shi-mo-guan-xi"><span class="nav-number">1.2.4.3.</span> <span class="nav-text">它与循环架构是什么关系</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#2-ji-chu"><span class="nav-number">1.3.</span> <span class="nav-text">2. 基础</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#21-biao-zhun-transformer-de-ping-jing"><span class="nav-number">1.3.1.</span> <span class="nav-text">2.1 标准 Transformer 的瓶颈</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#22-looped-transformer-de-he-xin-si-xiang"><span class="nav-number">1.3.2.</span> <span class="nav-text">2.2 Looped Transformer 的核心思想</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#23-san-ge-guan-jian-gai-nian"><span class="nav-number">1.3.3.</span> <span class="nav-text">2.3 三个关键概念</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#24-liang-ge-mo-xing-zai-kua-du-bian-shu-pu-xi-shang-de-wei-zhi"><span class="nav-number">1.3.4.</span> <span class="nav-text">2.4 两个模型在&quot;跨度 × 遍数&quot;谱系上的位置</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#25-ouro-gai-bu-gai-suan-jia-zu-cheng-yuan-gai-dan-an-di-yi-dai-yin-yong"><span class="nav-number">1.3.5.</span> <span class="nav-text">2.5 Ouro 该不该算家族成员？——该，但按&quot;第一代&quot;引用</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#ta-zheng-ming-le-shi-mo-zhi-de-xi-shou"><span class="nav-number">1.3.5.1.</span> <span class="nav-text">它证明了什么（值得吸收）</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ta-de-zheng-ju-bian-jie-bu-neng-zuo-wei-xiao-guo-zheng-ju-yin-yong"><span class="nav-number">1.3.5.2.</span> <span class="nav-text">它的证据边界（不能作为效果证据引用）</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#3-quan-jing-dui-bi"><span class="nav-number">1.4.</span> <span class="nav-text">3. 全景对比</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#31-ji-ben-gui-ge"><span class="nav-number">1.4.1.</span> <span class="nav-text">3.1 基本规格</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#32-shu-ju-liu-lu-jing"><span class="nav-number">1.4.2.</span> <span class="nav-text">3.2 数据流路径</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#33-xun-lian-ce-lve-cha-yi"><span class="nav-number">1.4.3.</span> <span class="nav-text">3.3 训练策略差异</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#34-kua-pass-tuo-pu-yu-cache-yu-yi"><span class="nav-number">1.4.4.</span> <span class="nav-text">3.4 跨 pass 拓扑与 cache 语义</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#4-loop-nei-bu-ji-zhi-shen-du-pou-xi"><span class="nav-number">1.5.</span> <span class="nav-text">4. Loop 内部机制深度剖析</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#41-sensenova-chuan-lian-xun-huan-shuang-liu-mhc"><span class="nav-number">1.5.1.</span> <span class="nav-text">4.1 SenseNova：串联循环 + 双流 mHC</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-jian-jian-dan-chuan-lian"><span class="nav-number">1.5.1.1.</span> <span class="nav-text">循环间：简单串联</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-nei-shuang-liu-mhc-bao-hu-xin-xi-liu"><span class="nav-number">1.5.1.2.</span> <span class="nav-text">循环内：双流 mHC 保护信息流</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hun-he-zhu-yi-li"><span class="nav-number">1.5.1.3.</span> <span class="nav-text">混合注意力</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#zhu-gan-yu-gong-cheng-shi-xian"><span class="nav-number">1.5.1.4.</span> <span class="nav-text">主干与工程实现</span></a></li></ol></li><li class="nav-item nav-level-3"><a class="nav-link" href="#42-inkling-2-mini-bing-hang-can-kao-xun-huan-men-kong-xiao-xi-chuan-di"><span class="nav-number">1.5.2.</span> <span class="nav-text">4.2 Inkling 2 Mini：并行参考循环 + 门控消息传递</span></a><ol class="nav-child"><li class="nav-item nav-level-4"><a class="nav-link" href="#xun-huan-jian-kua-pass-xiao-xi-chuan-di"><span class="nav-number">1.5.2.1.</span> <span class="nav-text">循环间：跨 Pass 消息传递</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#men-kong-ji-zhi"><span class="nav-number">1.5.2.2.</span> <span class="nav-text">门控机制</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#hua-dong-chuang-kou-ceng-de-te-shu-chu-li"><span class="nav-number">1.5.2.3.</span> <span class="nav-text">滑动窗口层的特殊处理</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#zhu-yi-li-de-qi-ta-xi-jie"><span class="nav-number">1.5.2.4.</span> <span class="nav-text">注意力的其他细节</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#dspark-cao-gao-mo-xing"><span class="nav-number">1.5.2.5.</span> <span class="nav-text">DSpark 草稿模型</span></a></li><li class="nav-item nav-level-4"><a class="nav-link" href="#ke-bian-xun-huan-ci-shu-tmld24varloopresearch"><span class="nav-number">1.5.2.6.</span> <span class="nav-text">可变循环次数：TML-d24-varloop-research</span></a></li></ol></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#5-guan-jian-wen-ti-54b-shi-zen-mo-suan-chu-lai-de"><span class="nav-number">1.6.</span> <span class="nav-text">5. 关键问题：5.4B 是怎么算出来的</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#wen-ti"><span class="nav-number">1.6.1.</span> <span class="nav-text">问题</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#jie-da"><span class="nav-number">1.6.2.</span> <span class="nav-text">解答</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#xun-huan-ceng-wei-shi-mo-mei-ci-zhi-gong-xian-10b"><span class="nav-number">1.6.3.</span> <span class="nav-text">循环层为什么每次只贡献 ~1.0B</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#zhong-yao-tui-lun"><span class="nav-number">1.6.4.</span> <span class="nav-text">重要推论</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#6-you-lie-zhi-zheng-ji-zhi-jia-shuo-yu-benchmark-zheng-ju"><span class="nav-number">1.7.</span> <span class="nav-text">6. 优劣之争：机制假说与 Benchmark 证据</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#61-wei-shi-mo-zhi-jue-shang-cao-gao-zhi-shi-geng-you-yue"><span class="nav-number">1.7.1.</span> <span class="nav-text">6.1 为什么直觉上&quot;草稿纸式&quot;更优越？</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#62-dan-shen-jing-shi-bing-fei-yi-wu-shi-chu"><span class="nav-number">1.7.2.</span> <span class="nav-text">6.2 但深井式并非一无是处</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#63-benchmark-shang-de-yan-zheng"><span class="nav-number">1.7.3.</span> <span class="nav-text">6.3 Benchmark 上的验证</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#64-zong-jie-liang-zhong-du-zhu"><span class="nav-number">1.7.4.</span> <span class="nav-text">6.4 总结：两种赌注</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#7-kv-cache-jing-que-ji-suan"><span class="nav-number">1.8.</span> <span class="nav-text">7. KV Cache 精确计算</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#70-san-ge-kou-jing-qian-ti"><span class="nav-number">1.8.1.</span> <span class="nav-text">7.0 三个口径前提</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-1-inkling-2-mini-q8_0"><span class="nav-number">1.8.2.</span> <span class="nav-text">7.1 Inkling 2 Mini @ Q8_0</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#7-2-sensenova-loop-9b-q8_0"><span class="nav-number">1.8.3.</span> <span class="nav-text">7.2 SenseNova Loop-9B @ Q8_0</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#73-dui-bi-jie-lun"><span class="nav-number">1.8.4.</span> <span class="nav-text">7.3 对比结论</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#8-su-du-cha-yi-san-ge-regime-yu-shi-ce-mao-dian"><span class="nav-number">1.9.</span> <span class="nav-text">8. 速度差异：三个 regime 与实测锚点</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#81-yong-flops-dai-li-zhi-shi-di-yi-ceng"><span class="nav-number">1.9.1.</span> <span class="nav-text">8.1 用 FLOPs 代理只是第一层</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#82-regime-yi-duan-shang-xia-wen-batch1-dai-kuan-zhu-dao-tui-duan"><span class="nav-number">1.9.2.</span> <span class="nav-text">8.2 Regime 一：短上下文、batch&#x3D;1 —— 带宽主导 (推断)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#83-regime-er-chang-shang-xia-wen-kv-du-qu-zhu-dao-tui-duan-yong-7-de-cao-shu"><span class="nav-number">1.9.3.</span> <span class="nav-text">8.3 Regime 二：长上下文 —— KV 读取主导 (推断，用 §7 的槽数)</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#84-regime-san-shi-ce-shu-zi"><span class="nav-number">1.9.4.</span> <span class="nav-text">8.4 Regime 三：实测数字</span></a></li></ol></li><li class="nav-item nav-level-2"><a class="nav-link" href="#9-kai-fang-wen-ti"><span class="nav-number">1.10.</span> <span class="nav-text">9. 开放问题</span></a></li><li class="nav-item nav-level-2"><a class="nav-link" href="#10-fu-lu-shu-ju-shu-yu-yu-lai-yuan"><span class="nav-number">1.11.</span> <span class="nav-text">10. 附录：数据、术语与来源</span></a><ol class="nav-child"><li class="nav-item nav-level-3"><a class="nav-link" href="#101-ji-zhun-ce-shi-shu-ju-hui-zong"><span class="nav-number">1.11.1.</span> <span class="nav-text">10.1 基准测试数据汇总</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#102-sensenova-loop9b-zheng-shi-ban-vs-preview"><span class="nav-number">1.11.2.</span> <span class="nav-text">10.2 SenseNova Loop-9B 正式版 vs Preview</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#103-bu-shu-sheng-tai-dui-bi-jie-zhi-20261123"><span class="nav-number">1.11.3.</span> <span class="nav-text">10.3 部署生态对比（截至 2026-11-23）</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#104-guan-jian-shu-yu-biao"><span class="nav-number">1.11.4.</span> <span class="nav-text">10.4 关键术语表</span></a></li><li class="nav-item nav-level-3"><a class="nav-link" href="#105-can-kao-lai-yuan-quan-bu-dai-url"><span class="nav-number">1.11.5.</span> <span class="nav-text">10.5 参考来源（全部带 URL）</span></a></li></ol></li></ol></li></ol></div>
       </div>
       <!--/noindex-->
 
@@ -2130,13 +2360,13 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
       <i class="fa fa-area-chart"></i>
     </span>
       <span class="post-meta-item-text">站点总字数：</span>
-    <span title="站点总字数">431k</span>
+    <span title="站点总字数">437k</span>
     <span class="post-meta-divider">|</span>
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
       <span class="post-meta-item-text">站点阅读时长 &asymp;</span>
-    <span title="站点阅读时长">13:04</span>
+    <span title="站点阅读时长">13:14</span>
 </div>
   <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://mist.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
   </div>
