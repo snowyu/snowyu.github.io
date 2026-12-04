@@ -13,6 +13,7 @@
   7. generate 输出里没有 `load failed`（脚本/插件加载失败）
   8. 文章页的著者标签是 `著者`，全站不出现 `合著者`（`source/_data/languages.yml`
      覆盖生效，见 `scripts/theme-i18n.js`）
+  9. 文章页内每个 `href="#..."` 都能在同页找到对应 `id`（锚点 id 断链防线）
 - 本地预览: `npm run server`
 - 部署: `./deploy.sh`（= `npm run build && npm run deploy`，hexo-deployer-git 推到 master）
 
@@ -48,6 +49,11 @@
   `post-sitemap.xml` 等子 sitemap 和 `sitemap.xsl`。
 - **Markdown 渲染由 `hexo-next-imarkdown` 提供**（它注册 renderer；Hexo 5+ 自带渲染器
   不含 Markdown），删掉它会导致全站空白。
+- **不要在正文里手写目录**：标题锚点 id 由 imarkdown 的 anchors 插件经 `limax` 生成，
+  中文被转成拼音（`## 1. 引言` -> `id="1-yin-yan"`），所以手写目录里形如
+  `](#1-引言)` 的 href 全是死链（`looped_transformer_research.md` 里 10 条全断，已删）。
+  层级目录由 NexT 侧栏自动生成（`_config.yml` 的 `theme_config.toc:`，`max_depth: 6`），id 与页面同源，
+  不会漂移。`test.sh` 第 9 条断言防回退。
 - **Hexo 8 里 `generateBefore` 时 `source/_data/` 还没进 data 模型**：
   `hexo.locals.get('data')` 在 `generateBefore` 时是空的（`keys=[]`），到
   `before_generate` 才有 `body-end/coauthors/head/languages/next`。NexT 在

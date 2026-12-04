@@ -330,7 +330,7 @@ template:
 * 小米体脂秤2: 因为是接收广播所以数据不能立马出现,开机后要等一会儿,换句话说首次测量结果可能不会出现
   * ![mi_scale2](./mi_scale2.jpg)
   * 查看体脂信息需要安装 [BodyMiScale 集成](https://github.com/dckiller51/bodymiscale) 以及 前端 [lovelace-body-miscale-card](https://github.com/dckiller51/lovelace-body-miscale-card) 详见后述
-* [自制开源ESPHome通用蓝牙网关(ESP32-C3)](#开源esphome通用蓝牙网关)
+* [自制开源ESPHome通用蓝牙网关(ESP32-C3)](#kai-yuan-esphome-tong-yong-lan-ya-wang-guan)
 * Yeelight 智能调光开关(YLKG08YL) 贴装版 旋动一格有明显的喀哒声音,不错,但是,并没有信号发出,必须连续扭动两格(大约)才是1 step, 如果单独一格一格的扭动,也没有信号.
   * ![Yeelight-YLKG08YL](./Yeelight-YLKG08YL.jpg)
 
