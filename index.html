@@ -43,10 +43,10 @@
     lang   : 'zh-CN'
   };
 </script>
-<link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/social-share.js/1.0.16/css/share.min.css">
+
 <script src="//cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=MML_CHTML" ></script>
 <link rel='stylesheet' href='//cdn.jsdelivr.net/npm/highlight.js@9/styles/github.css'>
-
+<link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/social-share.js/1.0.16/css/share.min.css">
 <link rel="pgpkey" type="application/pgp-keys" href="/key.pub">
 <link href="https://github.com/snowyu" rel="me">
 
@@ -292,14 +292,14 @@
                 <i class="fa fa-file-word-o"></i>
               </span>
                 <span class="post-meta-item-text">本文字数：</span>
-              <span>36k</span>
+              <span>37k</span>
             </span>
             <span class="post-meta-item" title="阅读时长">
               <span class="post-meta-item-icon">
                 <i class="fa fa-clock-o"></i>
               </span>
                 <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>1:05</span>
+              <span>1:08</span>
             </span>
 
         </div>
@@ -316,22 +316,11 @@
 <p>基于 SenseNova Loop-9B 与 Thinking Machines Inkling 2 Mini 的对比分析</p>
 <p>研究日期：2026年11月23日</p>
 <p>数据截至 2026-11-23。引用标记：<code>[S#]</code> 商汤一手来源，<code>[T#]</code> Thinking Machines / HF /<br>
-vLLM / Unsloth 一手来源，<code>[A#]</code> 论文，<code>[F#]</code> 2023–2025 权重复制实验（社区与工业，§1.4）。全部 URL 见 §10.5。标注 <em>(推断)</em> 的内容是我自己的推导，不是官方口径。</p>
+vLLM / Unsloth 一手来源，<code>[A#]</code> 论文，<code>[F#]</code> 2023–2025 权重复制实验（社区与工业，§1.4）。全部 URL 见 §9.5。标注 <em>(推断)</em> 的内容是我自己的推导，不是官方口径。</p>
 </blockquote>
 <hr>
-<h2 id="mu-lu" class="heading-control">目录<a class="heading-anchor" href="#mu-lu" aria-hidden="true"></a></h2>
-<ol>
-<li><a href="#1-%E5%BC%95%E8%A8%80">引言：为什么 Loop 在 2026 年成为架构主线</a></li>
-<li><a href="#2-%E5%9F%BA%E7%A1%80">基础：Looped Transformer 到底在做什么</a></li>
-<li><a href="#3-%E5%85%A8%E6%99%AF%E5%AF%B9%E6%AF%94">两个模型的全景对比</a></li>
-<li><a href="#4-loop-%E5%86%85%E9%83%A8%E6%9C%BA%E5%88%B6%E6%B7%B1%E5%BA%A6%E5%89%96%E6%9E%90">Loop 内部机制深度剖析</a></li>
-<li><a href="#5-%E5%85%B3%E9%94%AE%E9%97%AE%E9%A2%9854b-%E6%98%AF%E6%80%8E%E4%B9%88%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84">关键问题：5.4B 是怎么算出来的</a></li>
-<li><a href="#6-%E4%BC%98%E5%8A%A3%E4%B9%8B%E4%BA%89%E6%9C%BA%E5%88%B6%E5%81%87%E8%AF%B4%E4%B8%8E-benchmark-%E8%AF%81%E6%8D%AE">优劣之争：机制假说与 Benchmark 证据</a></li>
-<li><a href="#7-kv-cache-%E7%B2%BE%E7%A1%AE%E8%AE%A1%E7%AE%97">KV Cache 精确计算</a></li>
-<li><a href="#8-%E9%80%9F%E5%BA%A6%E5%B7%AE%E5%BC%82%E4%B8%89%E4%B8%AA-regime-%E4%B8%8E%E5%AE%9E%E6%B5%8B%E9%94%9A%E7%82%B9">速度差异：三个 regime 与实测锚点</a></li>
-<li><a href="#9-%E5%BC%80%E6%94%BE%E9%97%AE%E9%A2%98">开放问题</a></li>
-<li><a href="#10-%E9%99%84%E5%BD%95%E6%95%B0%E6%8D%AE%E6%9C%AF%E8%AF%AD%E4%B8%8E%E6%9D%A5%E6%BA%90">附录：数据、术语与来源</a></li>
-</ol>
+<h2 id="1-yin-yan" class="heading-control">1. 引言<a class="heading-anchor" href="#1-yin-yan" aria-hidden="true"></a></h2>
+<p>为什么 Loop 在 2026 年成了架构主线：先看时间线，再看学术脉络和&quot;直接复制权重&quot;那段前史。</p>
           <!--noindex-->
             <div class="post-button">
               <a class="btn" href="/article/looped_transformer_research/#more" rel="contents">
@@ -1447,13 +1436,13 @@ vLLM / Unsloth 一手来源，<code>[A#]</code> 论文，<code>[F#]</code> 2023�
       <i class="fa fa-area-chart"></i>
     </span>
       <span class="post-meta-item-text">站点总字数：</span>
-    <span title="站点总字数">437k</span>
+    <span title="站点总字数">438k</span>
     <span class="post-meta-divider">|</span>
     <span class="post-meta-item-icon">
       <i class="fa fa-coffee"></i>
     </span>
       <span class="post-meta-item-text">站点阅读时长 &asymp;</span>
-    <span title="站点阅读时长">13:14</span>
+    <span title="站点阅读时长">13:17</span>
 </div>
   <div class="powered-by">由 <a href="https://hexo.io/" class="theme-link" rel="noopener" target="_blank">Hexo</a> & <a href="https://mist.theme-next.org/" class="theme-link" rel="noopener" target="_blank">NexT.Mist</a> 强力驱动
   </div>
