@@ -48,10 +48,10 @@
     lang   : 'zh-CN'
   };
 </script>
-
+<link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/social-share.js/1.0.16/css/share.min.css">
 <script src="//cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.6/MathJax.js?config=MML_CHTML" ></script>
 <link rel='stylesheet' href='//cdn.jsdelivr.net/npm/highlight.js@9/styles/github.css'>
-<link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/social-share.js/1.0.16/css/share.min.css">
+
 <link rel="pgpkey" type="application/pgp-keys" href="/key.pub">
 <link href="https://github.com/snowyu" rel="me">
 
@@ -304,7 +304,7 @@
                 <i class="fa fa-clock-o"></i>
               </span>
                 <span class="post-meta-item-text">阅读时长 &asymp;</span>
-              <span>1:08</span>
+              <span>1:07</span>
             </span>
 
         </div>
@@ -495,8 +495,7 @@ SGLang Day-0 支持 <code>[T1][T2][T8][T9]</code></li>
 <p><strong>关于 Huginn 的常见误传</strong>：媒体常写&quot;3.5B 模型用 50 个循环匹敌 50B 模型&quot;。论文原话是&quot;最高相当于 <strong>50B 的计算负载</strong>&quot;——是算力等效，不是能力等效 <code>[A3]</code>。这个区别与本文 §2.3 的&quot;推理等效参数&quot;是同一类陷阱。</p>
 </blockquote>
 <p><strong>关于 Ouro 的定位</strong>：它是<strong>第一代</strong>产品级 LoopLM。它证明的是&quot;循环可以在预训练期学会、深度可以变成可控量&quot;，<br>
-<strong>不是</strong>&quot;大跨度多遍在 9B 以上仍然划算&quot;——它的 1.4B/2.6B 规模、非等算力的对照口径、以及从未扫过 span 这三点，使它既不能支持、也不能反驳<br>
-&quot;小跨度 × 多遍是否更省&quot;这类结论。详见 §2.5。</p>
+<strong>不是</strong>&quot;大跨度多遍在 9B 以上仍然划算&quot;——它的 1.4B/2.6B 规模与非等算力的对照口径，使它的数字不能外推。详见 §2.5。</p>
 <h3 id="14-qian-shi-zhi-jie-fu-zhi-quan-zhong-de-shi-yan-20232025" class="heading-control">1.4 前史：直接复制权重的实验（2023–2025）<a class="heading-anchor" href="#14-qian-shi-zhi-jie-fu-zhi-quan-zhong-de-shi-yan-20232025" aria-hidden="true"></a></h3>
 <p>我记得在循环架构进入论文之前，&quot;让一段层多跑一遍&quot;这件事最早是被一批公开的权重实验演示出来的。做法极其粗糙：<strong>不训练、不改一个权重，只把 checkpoint 里的某几层复制一份插进网络。</strong></p>
 <p>就执行方式而言，这就是循环——同一段权重连续执行两遍。两者的差别只在参数怎么处理：复制出来的层是各自独立的参数，参数量和文件体积随之变大；循环架构让多遍共享同一份权重，参数量不变（本节末尾会回到这个差别）。多出来的开销正比于被复制的层有多宽：<br>
@@ -664,8 +663,7 @@ Japanese MT-Bench <strong>9.24/10</strong>、ELYZA-Tasks-100 <strong>4.09/5</str
 <li><strong>复制买到的是执行步数，不是容量。</strong> 拷贝与原层逐位相同，等于参数量翻倍而信息量 <strong>0</strong>，于是能改善的只有&quot;需要多做几步串联&quot;的任务（MuSR +17.7、MATH +8.2、GSM8K +17.7）；事实存在权重里，多跑一遍不会多装下任何东西（MMLU-PRO +0.31，GPQA 只 +2.6）。同一结论在 2026 年有了官方版本：Inkling 2 Mini 的知识类基准对遍数几乎不敏感 <code>[T2]</code>（§5）。</li>
 <li><strong>必须整块；但&quot;该复制哪一段&quot;并没有共识。</strong> 只复制一层、或复制的层数太少，几乎总是变差——<br>
 中间那些层是一个必须完整执行的电路（circuit），不是&quot;同一个操作随便再跑一次&quot;：作者试过把单个中层重复 n 遍，<strong>几乎全都变差</strong> <code>[F1]</code>。位置偏好则两边打架：RYS 的 (i, j) 热力图里&quot;重复最前面几层&quot;和&quot;重复最后约 20 层&quot;是负的（数学探针；EQ 探针下最后 10 层近似无效应）<code>[F1]</code>，而 Eyal 等人的结论恰好反向——<br>
-<strong>把最前面几层的注意力层复制 1–2 遍，不训练也显著涨分</strong> <code>[A53]</code>。两者不冲突的前提是承认<strong>位置偏好随任务、探针与模型而变</strong>：RYS 的探针是硬数学猜数 + EQ 打分，榜单分数是 out-of-sample；Eyal 测的是语言理解类任务、且只复制注意力层。<br>
-→ 连&quot;该循环哪一段&quot;都没有跨任务共识，&quot;跨度多大最优&quot;更是空档。厂商侧唯一的定价同向：循环中间 12 层的等效算力增益 1.51–1.91×，循环最后 12 层只有 1.24–1.36× <code>[T2]</code>。</li>
+<strong>把最前面几层的注意力层复制 1–2 遍，不训练也显著涨分</strong> <code>[A53]</code>。两者不冲突的前提是承认<strong>位置偏好随任务、探针与模型而变</strong>：RYS 的探针是硬数学猜数 + EQ 打分，榜单分数是 out-of-sample；Eyal 测的是语言理解类任务、且只复制注意力层。厂商侧唯一的位置定价同向：循环中间 12 层的等效算力增益 1.51–1.91×，循环最后 12 层只有 1.24–1.36× <code>[T2]</code>。</li>
 <li><strong>退化主要来自接缝（seam）的分布错配。</strong> 接缝指复制段与网络其余部分相接的那一处。每一层在训练时只见过&quot;前一层输出&quot;的统计分布，接缝却把它换成了另一层的输出。<br>
 SOLAR 对此的解释最具体：把整个栈重复一遍会让接缝两侧的层相距最远，所以他们故意<strong>牺牲首尾各 8 层</strong>，让接缝两端的原层下标尽量靠近，换来继续预训练阶段的快速恢复 <code>[A55]</code>；ELYZA 的&quot;平均相邻层即崩溃&quot;是同一现象的极端版本 <code>[F4]</code>。循环模型里这个现象叫输入分布漂移 / ripeness <code>[A15]</code>，而 Inkling 的<br>
 “每一遍都从 prelude 出发、遍间只靠 message 通信”（§4.2）正是针对接缝的设计。</li>
@@ -682,7 +680,7 @@ in-context learning 建立得更早、也更难被&quot;写进权重&quot;挤掉
 <p>这条线的证据价值在于它不需要训练，也不引入任何新信息：拷贝与原层逐位相同，只多了一遍计算，因此增益只能记在&quot;多执行的那一遍&quot;头上，不能记在新增参数头上——<br>
 这正是 §1.2 核心命题最早的、零训练的版本。第二代循环模型也在直接沿用同一个操作：<br>
 Ouro 的 2.6B 就是由 1.4B upcycle（复制层）得到的（§2.5）。</p>
-<p><strong>与 §2.4 那个空档直接相关的先例</strong>：RYS 把 80 层模型的<strong>全部</strong> (i, j) 组合穷举了一遍——<br>
+<p><strong>一条方法论上的先例</strong>：RYS 把 80 层模型的<strong>全部</strong> (i, j) 组合穷举了一遍——<br>
 Qwen2-72B 共 <strong>3,241</strong> 个配置，每个跑一次代理探针，得到&quot;跨度 × 位置&quot;热力图，最优点落在中段、宽度 7 层 <code>[F1]</code>。这是已知<strong>唯一</strong>一次跨度全扫描，代价是零训练 +<br>
 消费级 GPU；局限也要一并报：副本带<strong>独立参数</strong>（不是权重共享）、只有两个短输出的代理探针、单次运行无 seed 重复。</p>
 <p>社区这条线到 2026 年仍在更新（RYS II 在 Qwen3.5-27B 上重复层，2026-03）<code>[F1]</code>；不过作者对&quot;为什么有效&quot;给出的&quot;通用语言&quot;解释属于未评审的个人猜测，不宜作为证据引用。</p>
@@ -770,10 +768,9 @@ Qwen2-72B 共 <strong>3,241</strong> 个配置，每个跑一次代理探针，�
 </tr>
 </tbody>
 </table>
-<p><strong>要点</strong>：这张表只能说明&quot;大跨度<strong>可训练</strong>&quot;，不能说明&quot;大跨度<strong>高效</strong>&quot;。三行的参数量（1.4B / 9.66B / 26.4B）、数据量（7.7T / 未披露 / 未披露）与对照口径（Ouro 比&quot;更大稠密模型&quot;、TML 用等算力阶梯、SenseNova 用自家 harness）全都不同，<strong>不可横向比较</strong>。“跨度越大越浪费&quot;目前不是定论，也不是反论。目前唯一做过<strong>等算力 + 跨度</strong>类对照的是<br>
-SMELT（循环中间一半层 × 2，三预算对齐，最大 <strong>54B</strong> 非嵌入参数）<code>[A9]</code>与 Loopie（含 vanilla 30B-A3B 对照）<code>[A36]</code>——两者都站在&quot;中小跨度 + 少遍”<br>
-这一侧，且都是 <strong>MoE</strong>。唯一一次的<strong>跨度 × 位置</strong>全扫描反倒来自 2024 年零训练的权重复制实验（穷举 3,241 个<br>
-(i, j) 配置，最优点在中段、宽 7 层）<code>[F1]</code>——但那些副本是独立参数、探针也不是 agentic（§1.4）。</p>
+<p><strong>要点</strong>：这张表只能说明&quot;大跨度<strong>可训练</strong>&quot;，不能说明&quot;大跨度<strong>高效</strong>&quot;。三行的参数量（1.4B / 9.66B / 26.4B）、数据量（7.7T / 未披露 / 未披露）与对照口径（Ouro 比&quot;更大稠密模型&quot;、TML 用等算力阶梯、SenseNova 用自家 harness）全都不同，<strong>不可横向比较</strong>。目前唯一做过<strong>等算力 + 跨度</strong>类对照的是<br>
+SMELT（循环中间一半层 × 2，三预算对齐，最大 <strong>54B</strong> 非嵌入参数）<code>[A9]</code>与 Loopie（含 vanilla 30B-A3B 对照）<code>[A36]</code>——两者都站在&quot;中小跨度 + 少遍&quot;<br>
+这一侧，且都是 <strong>MoE</strong>。而<strong>跨度 × 位置</strong>的全扫描只出现过一次，且不是在循环模型上：2024 年零训练的权重复制实验穷举了 3,241 个 (i, j) 配置，最优点在中段、宽 7 层 <code>[F1]</code>——那些副本是独立参数，探针也不是 agentic（§1.4）。</p>
 <h3 id="25-ouro-gai-bu-gai-suan-jia-zu-cheng-yuan-gai-dan-an-di-yi-dai-yin-yong" class="heading-control">2.5 Ouro 该不该算家族成员？——该，但按&quot;第一代&quot;引用<a class="heading-anchor" href="#25-ouro-gai-bu-gai-suan-jia-zu-cheng-yuan-gai-dan-an-di-yi-dai-yin-yong" aria-hidden="true"></a></h3>
 <p><strong>结论</strong>：应纳入，但它的证据身份是&quot;<strong>可行性证明 + 工具箱</strong>&quot;，不是&quot;效果证明&quot;。以下数字全部来自 Ouro 官方项目页 <code>[P1]</code> 与论文 <code>[A2]</code>。</p>
 <h4 id="ta-zheng-ming-le-shi-mo-zhi-de-xi-shou" class="heading-control">它证明了什么（值得吸收）<a class="heading-anchor" href="#ta-zheng-ming-le-shi-mo-zhi-de-xi-shou" aria-hidden="true"></a></h4>
@@ -800,8 +797,8 @@ GSM8K 81.58 &lt; Qwen3-8B 83.09。“最高匹敌 12B&quot;里的 12B 是较弱�
 → 不能读成&quot;2.6B 循环模型 ≈ 12B”。</p>
 </li>
 <li>
-<p><strong>没有 span 消融</strong>：R 固定 4、全栈固定，从未扫跨度 → 不能拿它判断<br>
-&quot;小跨度 × 多遍&quot;是否更省（跨度全扫描的先例见 §1.4 <code>[F1]</code>）。</p>
+<p><strong>没有 span 消融</strong>：R 固定 4、全栈固定，从未扫跨度 → 这张表分不出<br>
+&quot;跨度&quot;与&quot;遍数&quot;各自的贡献。</p>
 </li>
 <li>
 <p><strong>超过训练深度会退化</strong>（6-benchmark 平均）<code>[P1]</code>：</p>
