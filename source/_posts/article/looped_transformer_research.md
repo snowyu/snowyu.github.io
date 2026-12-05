@@ -2,7 +2,7 @@
 author: riceball
 id: dw3yantjeof7c47ovsvs8qq
 title: Looped Transformer Research
-desc: 'SenseNova Loop-9B 与 Inkling 2 Mini 的循环架构对比、KV/速度测算与设计空间假说'
+desc: 'SenseNova Loop-9B 与 Inkling 2 Mini 的循环架构对比、KV/速度测算与权重复制前史'
 date: 2026-11-23 07:00:00+08:00
 updated: 1796425354279
 created: 1765419351220
@@ -25,7 +25,7 @@ tags:
 >
 > 数据截至 2026-11-23。引用标记：`[S#]` 商汤一手来源，`[T#]` Thinking Machines / HF /
 > vLLM / Unsloth 一手来源，`[A#]` 论文，`[F#]` 2023–2025 权重复制实验（社区与工业，§1.4）。
-> 全部 URL 见 §10.5。
+> 全部 URL 见 §9.5。
 > 标注 *(推断)* 的内容是我自己的推导，不是官方口径。
 
 ---
@@ -57,7 +57,15 @@ tags:
 同一篇博客还给出了循环**位置**的定价：把中间 12 层循环，等效算力增益
 **1.51–1.91×**；把最后 12 层循环只有 **1.24–1.36×**（28 项评测里 27 项中间更好）`[T2]`。
 
-换句话说，"深度换参数"是真的，但**深度不是免费的**——这正是本报告第 9 节要问的问题。
+换句话说，**循环买的是"多想几步"，不是"知道更多"**：权重没有变多，能被查到的事实就
+不会变多；变多的只是同一批权重被反复使用的次数。于是涨的是多步推理与数学，
+不动的是事实类基准——这个形状最早出现在 §1.4 那批零训练的权重复制实验里，
+2026 年在 Inkling 自己的评测里又出现一次（§5：知识类基准对 pass 数几乎不敏感 `[T2]`）。
+
+代价则有两条：**同一个 token 要多算 R 遍**（§8）；而两家出厂实现都按"第几遍 × 哪一层"
+存 KV（per-visit / per-pass cache），同一个 token 在被循环的注意力层上会留下 R 份 K/V，
+**每 token 的 KV 容量也跟着遍数涨**（§7）。两项的可回收性不同：per-visit 那份显存是
+一份可回收 3–4× 的负债（§7.3）；"多一遍 = 多读一遍全上下文 KV"的带宽成本回收不掉（§8.3）。
 
 ### 1.3 学术脉络
 
@@ -69,11 +77,11 @@ tags:
 | 工作 | 年份 | 关键贡献 | 来源 |
 |------|------|---------|------|
 | Universal Transformer (Dehghani et al.) | 2018 / ICLR 2019 | 首次提出循环 Transformer | `[A1]` |
-| SOLAR 10.7B (Kim et al.) † | 2023-12 | **层生长线的学术源头**：depth up-scaling = 复制层加深 + 继续预训练；只加深不再训练会退化（实验细节见 §1.4） | `[A49]` |
+| SOLAR 10.7B (Kim et al.) † | 2023-12 | **层生长线的学术源头**：depth up-scaling = 复制层加深 + 继续预训练；只加深不再训练会退化（实验细节见 §1.4） | `[A55]` |
 | Huginn (Geiping et al.) | 2025-02 | 3.5B / 800B tokens；prelude–核心–coda + **input injection**；推理期遍数可超训练值 | `[A3]` |
 | **Ouro** (Zhu et al.) | 2025-10 | **第一代**：1.4B/2.6B，7.7T tokens，**整栈循环 R=4**（无 prelude/coda）+ Q-exit 早退 | `[A2][P1]` |
-| Layer Duplication in LLMs (Eyal et al.) † | 2025-11 | 把"复制层"正式化为可测操作：复制注意力层（把最前几层重复 1–2 遍效果最好）**不训练也涨分** | `[A47]` |
-| From Growing to Looping (Kapl et al.) † | 2026-02 | **depth growth 与 looping 的机制统一**；对 depth-grown 模型中间块做推理期循环，部分推理原语最高 **2×** | `[A46]` |
+| Layer Duplication in LLMs (Eyal et al.) † | 2025-11 | 把"复制层"正式化为可测操作：复制注意力层（把最前几层重复 1–2 遍效果最好）**不训练也涨分** | `[A53]` |
+| From Growing to Looping (Kapl et al.) † | 2026-02 | **depth growth 与 looping 的机制统一**；对 depth-grown 模型中间块做推理期循环，部分推理原语最高 **2×** | `[A52]` |
 | Parcae (Prairie et al.) | 2026-04 | 约束注入参数谱范数以稳定循环；1.3B 达到"两倍大小 Transformer"最高 **87.5%** 质量 | `[A4]` |
 | Hyperloop Transformers (Zeitoun et al.) | 2026-04 | 超连接 + 循环，**约少 50% 参数**仍匹敌 depth-matched / mHC 基线 | `[A5]` |
 | Iso-Depth Laws | 2026-04 | 一次循环 ≈ **0.46** 个真层；hyper-connections → **0.65** | `[A35]` |
@@ -88,7 +96,7 @@ tags:
 | There Is No Free Loop | 2026-10 | 训练后再加循环往往**不值**推理代价；循环的定价分析 | `[A10]` |
 | Towards Looped Models Done Right, Part I | 2026-10 | 把**放置 / 输入注入 / 递归状态组织**三根轴解耦做对照实验 | `[A11]` |
 | Shared Memory in Looped LMs | 2026-10 | **第一遍写 KV、后续只读** → 更好：困惑度 −1.1~1.8，显存 −76~79% | `[A38]` |
-| How Depth Growth and Looping Shape ICL (Kapl et al.) † | 2026-10 | 层生长与循环共享同一种归纳偏置：**更依赖上下文**，in-context learning 建立得更早、更难被权重记忆挤掉；生长把 early induction heads 向上传播 | `[A50]` |
+| How Depth Growth and Looping Shape ICL (Kapl et al.) † | 2026-10 | 层生长与循环共享同一种归纳偏置：**更依赖上下文**，in-context learning 建立得更早、更难被权重记忆挤掉；生长把 early induction heads 向上传播 | `[A56]` |
 > **关于 Huginn 的常见误传**：媒体常写"3.5B 模型用 50 个循环匹敌 50B 模型"。
 > 论文原话是"最高相当于 **50B 的计算负载**"——是算力等效，不是能力等效 `[A3]`。
 > 这个区别与本文 §2.3 的"推理等效参数"是同一类陷阱。
@@ -96,8 +104,8 @@ tags:
 **关于 Ouro 的定位**：它是**第一代**产品级 LoopLM。
 它证明的是"循环可以在预训练期学会、深度可以变成可控量"，
 **不是**"大跨度多遍在 9B 以上仍然划算"——它的 1.4B/2.6B 规模、
-非等算力的对照口径、以及从未扫过 span 这三点，使它对本报告 §9 的假说
-**既不支持也不反驳**。详见 §2.5。
+非等算力的对照口径、以及从未扫过 span 这三点，使它既不能支持、也不能反驳
+"小跨度 × 多遍是否更省"这类结论。详见 §2.5。
 
 ### 1.4 前史：直接复制权重的实验（2023–2025）
 
@@ -114,17 +122,17 @@ RYS-XLarge 多 7 层，72B → 78B，权重与每 token 的计算各约 +8% `[F1
 
 | 实验 | 时间 | 做法 | 参数 | 一句话结果 |
 |------|------|------|------|-----------|
-| `alpindale/goliath-120b` | 2023-11 | 两个 Llama-2-70B 微调版按 16 层交替拼接，前者的第 16 层输出直接喂给后者的第 8 层 | 70B+70B → 120B | 重点不是分数，而是"它竟然能跑"——层之间比想象中可换 `[F3]` |
-| **SOLAR 10.7B**（NAACL 2024 Industry） | 2023-12 | 这条线的**学术源头**，作者称之为 depth up-scaling（DUS）：复制层加深 + 继续预训练。具体是 32 层的基座，**去掉原模型最后 m 层与副本最前 m 层**再拼成 48 层（m=8） | Mistral-7B 权重 → **10.7B** | 论文明说"只加深、不再训练会退化"；配上继续预训练后 H6 66.04 > Mistral 7B 的 60.97 `[A49]` |
-| `mlabonne/Meta-Llama-3-120B-Instruct` | 2024-05 | MergeKit `passthrough` 自融合：Llama-3-70B 的 80 层里**复制 60 层** → 140 层 | 70B → **122B**（F16 权重约 140 → 244 GB） | 创意写作榜上与 GPT-4 Turbo 同档；作者自己标注"其他任务会变差，谨慎使用" `[F2]` |
+| `alpindale/goliath-120b` | 2023-11 | 两个 Llama-2-70B 微调版（Xwin / Euryale）按 16 层一段交替拼接，前者的第 16 层输出直接喂给后者的第 8 层 | 70B+70B → **118B**（HF 标称；俗称 120B） | 重点不是分数，而是"它竟然能跑"——层之间比想象中可换 `[F3]` |
+| **SOLAR 10.7B**（NAACL 2024 Industry） | 2023-12 | 这条线的**学术源头**，作者称之为 depth up-scaling（DUS）：复制层加深 + 继续预训练。具体是 32 层的基座，**去掉原模型最后 m 层与副本最前 m 层**再拼成 48 层（m=8） | Mistral-7B 权重 → **10.7B** | 论文明说"只加深、不再训练会退化"；配上继续预训练后 H6 66.04 > Mistral 7B 的 60.97 `[A55]` |
+| `mlabonne/Meta-Llama-3-120B-Instruct` | 2024-05 | MergeKit `passthrough` 自融合：Llama-3-70B 的 80 层里**复制 60 层**（层 10–69 各出现两次）→ 140 层 | 70B → **122B**（F16 权重约 140 → 244 GB） | 创意写作 74.68 ≈ gpt-4-0125-preview 的 74.67；作者自己标注"其他任务会变差，谨慎使用" `[F2]` |
 | `dnhkng/RYS-XLarge` | 2024-08 提交、09 出分 | calme-2.1-qwen2-72b 的层 45–51 **整块再跑一遍**（作者记作 (i=45, j=52)），零梯度、零微调 | 72B → **78B**（拷贝逐位相同） | Open LLM Leaderboard v2 均分 44.75（+2.61），**当时排名第 1** `[F1]` |
-| ELYZA Llama-3-ELYZA-JP-120B | 2024-09 公布（技术文 2024-11 / 2025-01） | 同样用 `passthrough`：80 → 140 层；随后做 ~150–160B tokens 的日语继续预训练 + ~10 万例 SFT | 70B → **122B** | **只复制不训练时反而 −3.7%**；补训练后三个日语榜全面高于同法的 70B 版 `[F4]` |
+| ELYZA Llama-3-ELYZA-JP-120B | 2024-09 公布（技术文 2024-11 / 2025-01） | 同样用 `passthrough`：80 → 140 层；随后 ~160B tokens 日语继续预训练（32 节点 × 8 H100 × 15 天）+ ~10 万例 SFT（未做 RLHF） | 70B → **122B** | **只复制不训练时反而 −3.7%**（ELYZA-Tasks-100）；补训练后三个日语榜全面高于同法的 70B 版 `[F4]` |
 
 #### 收益的形状：只有"需要多走几步"的任务上涨
 
 下面三组数字的训练量与榜单不同，不能横向比较；放在一起是因为它们给出了**同一种形状**。
 
-**（a）零训练：只有需要串行步数的任务上涨** —— RYS-XLarge，72B→78B，一个权重都没改 `[F1]`：
+**（a）零训练：只有需要串行步数的任务上涨** —— RYS-XLarge，72B→78B，一个权重都没改（榜单：Open LLM Leaderboard **v2**）`[F1]`：
 
 | 基准 | 考什么 | Δ vs 基座 |
 |------|-------|----------|
@@ -136,7 +144,7 @@ RYS-XLarge 多 7 层，72B → 78B，权重与每 token 的计算各约 +8% `[F1
 | IFEval | 指令格式遵循 | **−2.05** |
 
 **（b）复制 + 继续预训练：涨得更广，但形状不变** —— SOLAR 10.7B 与它的基座权重同源
-（Mistral 7B 的权重装进 32 层结构，再加深到 48 层），Open LLM Leaderboard 分数 `[A49]`：
+（Mistral 7B 的权重装进 32 层结构，再加深到 48 层），Open LLM Leaderboard **v1**（H6）分数 `[A55]`：
 
 | 基准 | SOLAR 10.7B | Mistral 7B | Δ |
 |------|------------|-----------|---|
@@ -152,14 +160,17 @@ RYS-XLarge 多 7 层，72B → 78B，权重与每 token 的计算各约 +8% `[F1
 
 - 同样 80 → 140 层、**不做任何训练**：ELYZA-Tasks-100（日语指令任务，5 分制）**−3.7%**，
   并直接写明"单纯放大并不能超过原模型"——与 `[F2]` 的正面结论互相矛盾。
-- 把复制当作**初始化**、再喂 ~150–160B tokens 继续预训练：140 层版的 loss 在
-  3×10²¹ FLOPs 之后压过 70B 版；指令微调后 Japanese MT-Bench **9.24/10**、
-  ELYZA-Tasks-100 **4.09/5**，分类里 **Math 涨幅最大**（厂商自报，权重未公开）。
+- 把复制当作**初始化**、再喂 ~160B tokens 继续预训练：等算力（FLOPs）对齐的训练曲线里，
+  140 层版在学习后期压过 70B 版（原文只给曲线，未给交叉点数值）；指令微调后
+  Japanese MT-Bench **9.24/10**、ELYZA-Tasks-100 **4.09/5**（两项取自其评测图），
+  分类里 **Math 涨幅最大**（厂商自报，权重未公开）。
 - 失败模式：**对相邻层做加权平均**造出"10.5 层"会让输出崩成 `!!!!!`；把两种不同复制配置
   长出来的模型再 merge 也会退化；被复制的层区间**尽量不重叠**时性质最好。
 
 三组共同指向同一件事：**涨的都是需要串行推理步数的任务（多步推理、数学），
 基本不动的是事实知识，转负的是指令格式遵循。**
+*(推断)* "重复末尾层最先伤到指令遵循"是我的推导（末尾层负责把内部表征翻译回输出格式）；
+作者本人从未把 IFEval 当目标，也只有一个运行数字，不要把 −2.05 当可复现结论。
 
 #### 为什么是这个形状
 
@@ -167,38 +178,51 @@ RYS-XLarge 多 7 层，72B → 78B，权重与每 token 的计算各约 +8% `[F1
    于是能改善的只有"需要多做几步串联"的任务（MuSR +17.7、MATH +8.2、GSM8K +17.7）；
    事实存在权重里，多跑一遍不会多装下任何东西（MMLU-PRO +0.31，GPQA 只 +2.6）。
    同一结论在 2026 年有了官方版本：Inkling 2 Mini 的知识类基准对遍数几乎不敏感 `[T2]`（§5）。
-2. **必须整块，且位置要在中段。** 只复制一层、或复制的层数太少，几乎总是变差——中间那些层
-   是一个必须完整执行的电路（circuit），不是"同一个操作随便再跑一次"`[F1]`。
-   复制最前面几层和最后约 20 层普遍变差：末尾层负责把内部表征翻译回输出格式，
-   重复它最先伤到的就是指令遵循（IFEval −2.05）。实验室给出的定价同向——
-   循环中间 12 层的等效算力增益 1.51–1.91×，循环最后 12 层只有 1.24–1.36× `[T2]`。
+2. **必须整块；但"该复制哪一段"并没有共识。** 只复制一层、或复制的层数太少，几乎总是变差——
+   中间那些层是一个必须完整执行的电路（circuit），不是"同一个操作随便再跑一次"：
+   作者试过把单个中层重复 n 遍，**几乎全都变差** `[F1]`。
+   位置偏好则两边打架：RYS 的 (i, j) 热力图里"重复最前面几层"和"重复最后约 20 层"是负的
+   （数学探针；EQ 探针下最后 10 层近似无效应）`[F1]`，而 Eyal 等人的结论恰好反向——
+   **把最前面几层的注意力层复制 1–2 遍，不训练也显著涨分** `[A53]`。
+   两者不冲突的前提是承认**位置偏好随任务、探针与模型而变**：RYS 的探针是硬数学猜数 + EQ 打分，
+   榜单分数是 out-of-sample；Eyal 测的是语言理解类任务、且只复制注意力层。
+   → 连"该循环哪一段"都没有跨任务共识，"跨度多大最优"更是空档。
+   厂商侧唯一的定价同向：循环中间 12 层的等效算力增益 1.51–1.91×，
+   循环最后 12 层只有 1.24–1.36× `[T2]`。
 3. **退化主要来自接缝（seam）的分布错配。** 接缝指复制段与网络其余部分相接的那一处。
    每一层在训练时只见过"前一层输出"的统计分布，接缝却把它换成了另一层的输出。
    SOLAR 对此的解释最具体：把整个栈重复一遍会让接缝两侧的层相距最远，
    所以他们故意**牺牲首尾各 8 层**，让接缝两端的原层下标尽量靠近，
-   换来继续预训练阶段的快速恢复 `[A49]`；ELYZA 的"平均相邻层即崩溃"是同一现象的极端版本 `[F4]`。
+   换来继续预训练阶段的快速恢复 `[A55]`；ELYZA 的"平均相邻层即崩溃"是同一现象的极端版本 `[F4]`。
    循环模型里这个现象叫输入分布漂移 / ripeness `[A15]`，而 Inkling 的
    "每一遍都从 prelude 出发、遍间只靠 message 通信"（§4.2）正是针对接缝的设计。
 
-> 口径提示：上述三组不可横向比较——训练量、语言、榜单都不同；ELYZA 的数字是厂商自报且
-> 权重未公开；SOLAR 的对照并非等算力，其 m=8 也未经调参（作者自列的局限）；
+> 口径提示：上述三组不可横向比较——训练量、语言、榜单都不同（RYS 是 Open LLM
+> Leaderboard **v2**，SOLAR 是 **v1** 的 H6）；ELYZA 的数字是厂商自报且权重未公开；
+> SOLAR 的对照并非等算力，其 m=8 也未经调参（作者自列的局限）；
 > Open LLM Leaderboard v2 本身已于 2025-03 退役。
 
 #### 它与循环架构是什么关系
 
 这批实验属于 **depth growth / upcycling**：复制出来的层是**新的独立参数**，
 而循环 Transformer 让同一段权重跨深度共享、参数量不变——**执行方式相同，只是参数共不共享**；
-省下的是权重体积与显存，每 token 的计算照样要付（§8）。
+省下的是权重体积与显存，每 token 的计算照样要付（§8）。这类 growth 方法的系统评测见 `[A54]`。
 两条线直到 2026 年才在机制层面接上：对 depth-grown 模型的中间块做**推理期循环**，某些推理原语的准确率
 最高提升到 **2×**，而这个模型从未被训练过去循环；两类模型的深度签名也收敛
-（都表现为更依赖后段层，并出现与循环/生长块对齐的重复模式）`[A46]`。
+（都表现为更依赖后段层，并出现与循环/生长块对齐的重复模式）`[A52]`。
 同组工作的另一篇给出了共享的归纳偏置：生长与循环的模型都**更依赖上下文**，
-in-context learning 建立得更早、也更难被"写进权重"挤掉，并更依赖 induction heads `[A50]`。
+in-context learning 建立得更早、也更难被"写进权重"挤掉，并更依赖 induction heads `[A56]`。
 
 这条线的证据价值在于它不需要训练，也不引入任何新信息：拷贝与原层逐位相同，
 只多了一遍计算，因此增益只能记在"多执行的那一遍"头上，不能记在新增参数头上——
 这正是 §1.2 核心命题最早的、零训练的版本。第二代循环模型也在直接沿用同一个操作：
 Ouro 的 2.6B 就是由 1.4B upcycle（复制层）得到的（§2.5）。
+
+**与 §2.4 那个空档直接相关的先例**：RYS 把 80 层模型的**全部** (i, j) 组合穷举了一遍——
+Qwen2-72B 共 **3,241** 个配置，每个跑一次代理探针，得到"跨度 × 位置"热力图，
+最优点落在中段、宽度 7 层 `[F1]`。这是已知**唯一**一次跨度全扫描，代价是零训练 +
+消费级 GPU；局限也要一并报：副本带**独立参数**（不是权重共享）、只有两个短输出的代理探针、
+单次运行无 seed 重复。
 
 社区这条线到 2026 年仍在更新（RYS II 在 Qwen3.5-27B 上重复层，2026-03）`[F1]`；
 不过作者对"为什么有效"给出的"通用语言"解释属于未评审的个人猜测，不宜作为证据引用。
@@ -289,11 +313,13 @@ SenseNova 说"约 14.6B 推理等效参数"时，指的是：
 **要点**：这张表只能说明"大跨度**可训练**"，不能说明"大跨度**高效**"。
 三行的参数量（1.4B / 9.66B / 26.4B）、数据量（7.7T / 未披露 / 未披露）
 与对照口径（Ouro 比"更大稠密模型"、TML 用等算力阶梯、SenseNova 用自家 harness）
-全都不同，**不可横向比较**。"跨度越大越浪费"目前不是定论，也不是反论——
-它是 §9 要测的东西。目前唯一做了**等算力 + 跨度**类对照的是
+全都不同，**不可横向比较**。"跨度越大越浪费"目前不是定论，也不是反论。
+目前唯一做过**等算力 + 跨度**类对照的是
 SMELT（循环中间一半层 × 2，三预算对齐，最大 **54B** 非嵌入参数）`[A9]`
 与 Loopie（含 vanilla 30B-A3B 对照）`[A36]`——两者都站在"中小跨度 + 少遍"
 这一侧，且都是 **MoE**。
+唯一一次的**跨度 × 位置**全扫描反倒来自 2024 年零训练的权重复制实验（穷举 3,241 个
+(i, j) 配置，最优点在中段、宽 7 层）`[F1]`——但那些副本是独立参数、探针也不是 agentic（§1.4）。
 
 ### 2.5 Ouro 该不该算家族成员？——该，但按"第一代"引用
 
@@ -325,7 +351,8 @@ SMELT（循环中间一半层 × 2，三预算对齐，最大 **54B** 非嵌入�
    拆 MMLU：Ouro-2.6B 74.6 只赢 Qwen3-4B 73.2，**输给 Qwen3-8B 76.6**；
    GSM8K 81.58 < Qwen3-8B 83.09。"最高匹敌 12B"里的 12B 是较弱的 Gemma3-12B `[P1]`。
    → 不能读成"2.6B 循环模型 ≈ 12B"。
-3. **没有 span 消融**：R 固定 4、全栈固定，从未扫跨度 → 对 H1/H2 不构成证据。
+3. **没有 span 消融**：R 固定 4、全栈固定，从未扫跨度 → 不能拿它判断
+   "小跨度 × 多遍"是否更省（跨度全扫描的先例见 §1.4 `[F1]`）。
 4. **超过训练深度会退化**（6-benchmark 平均）`[P1]`：
 
    | 循环步数 T | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
@@ -344,13 +371,16 @@ SMELT（循环中间一半层 × 2，三预算对齐，最大 **54B** 非嵌入�
    **无 GQA**、24 层全是全注意力)*：
 
    ```text
-   Ouro-1.4B：  每层每 token 2×16×128 = 4,096 元素（BF16 = 8,192 B）× 4 遍 = 32.8 KB
-   SenseNova：  2,176 B/槽（Q8_0）× 14 槽                                  = 30.5 KB
+   Ouro-1.4B：  每层每 token 2×16×128 = 4,096 元素 × 24 层 × 4 遍 = 393,216 元素
+                （BF16 ≈ 768 KB/token）
+   SenseNova：  每槽 2×4×256 = 2,048 元素 × 14 槽 = 28,672 元素
+                （Q8_0 ≈ 30 KB/token）
    ```
 
-   → 一个 **1.4B** 模型的每 token KV 单价，与 **9.66B** 模型同量级。
-   这就是"循环把显存单价抬高"的最直接代价，也解释了为什么第二代工作
-   几乎全在 Ouro 上验证 KV 压缩。
+   → 同一个"每生成一个 token 要写多少 KV"的口径下，**1.4B** 的 Ouro 比 **9.66B** 的
+   SenseNova 贵 **~14×**（按元素 393,216 vs 28,672，与量化格式无关；若各自按
+   BF16 / Q8_0 算则差距拉到 ~26×）。这就是"循环把显存单价抬高"的最直接代价，
+   也解释了为什么第二代工作几乎全在 Ouro 上验证 KV 压缩。
 6. **serving 侧没人接住它**：vLLM 于 2025-11 加入 `OuroForCausalLM`，
    **2026-07-25 从 main 移除**（#49786），v0.26.0 是最后一个原生版本；
    而且 vLLM **总是跑满 4 遍**——它的自适应早退在引擎里根本用不上 `[P1]`。
@@ -360,7 +390,7 @@ SMELT（循环中间一半层 × 2，三预算对齐，最大 **54B** 非嵌入�
 **一句话**：Ouro 的贡献是"把循环做进预训练"+"把深度变成可控量"这两件事，
 以及由此长出的整个跟进生态；它关于"全栈 4 遍很好"的数字**不能外推到 9B 稠密模型**。
 真正该从它身上吸收的是 **Q-exit 深度控制**、**每个 loop 都算 LM loss 的训练法**、
-以及**过训练深度会退化**这条负面结果（它直接约束了 §9 的"多遍"方向）。
+以及**过训练深度会退化**这条负面结果（它直接约束任何"多遍"设计）。
 
 ---
 
@@ -502,7 +532,7 @@ BF16 下 24 层合计约 **25 MiB/序列**，与上下文长度无关——所�
 
 `SenseNovaLoopConfig` 继承 `Qwen3_5Config`，注意力用 SDPA `[S6][S7]`——
 也就是说 SenseNova 是在成熟的 Qwen3.5 类主干外面套了一层循环 + mHC。
-这一点比"原生支持"更准确地解释了它的生态成熟度（详见 §10.3）。
+这一点比"原生支持"更准确地解释了它的生态成熟度（详见 §9.3）。
 
 ### 4.2 Inkling 2 Mini：并行参考循环 + 门控消息传递
 
@@ -593,7 +623,7 @@ vLLM/SGLang 用 `--speculative-algorithm DSPARK` 启用，但 **DSpark 要求默
 
 **关键发现**：循环次数越多，模型在内部完成的推理越多，写出来的 CoT 反而更短
 （5 遍不到 1 遍的一半长度）且仍可读——"想得更深，说得更少" `[T2]`。
-这直接削弱了"读 CoT 就能监督循环模型"的假设，也是 §9 之外值得单独追的线
+这直接削弱了"读 CoT 就能监督循环模型"的假设，也是一条值得单独追的线
 （`[A28][A29]`）。
 
 ---
@@ -722,7 +752,7 @@ SenseNova 有 10 家以上国产芯片 Day-0（壁仞、光本位、寒武纪、
 摩尔线程、沐曦、昇腾、曦望、曦智）`[S4]`。但要注意措辞：
 vLLM（PR #64832）、SGLang（PR #47281）、llama.cpp（PR #32588）**截至 2026-11-23
 均未合并**，官方 HF 路径需要 `trust_remote_code` 或专用 llama.cpp fork `[S9][S10][S11][S12]`。
-（详见 §10.3。）
+（详见 §9.3。）
 
 ### 6.3 Benchmark 上的验证
 
@@ -954,13 +984,9 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 
 ---
 
-## 9. 开放问题
+## 9. 附录：数据、术语与来源
 
-(略)
-
-## 10. 附录：数据、术语与来源
-
-### 10.1 基准测试数据汇总
+### 9.1 基准测试数据汇总
 
 **编码与 agentic（TML 模型卡 / 博客，harness 见括注）** `[T1][T2]`：
 
@@ -1014,7 +1040,7 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 | AIDABench | – | 65.31 | 65.01 |
 | NL2Repo | – | 41.36 | 44.60 |
 
-### 10.2 SenseNova Loop-9B 正式版 vs Preview
+### 9.2 SenseNova Loop-9B 正式版 vs Preview
 
 | 指标 | Preview (2026-10-31) | 正式版 (2026-11-17) | 变化 |
 |------|---------------------|---------------------|------|
@@ -1027,7 +1053,7 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 
 来源：`[S1][S6][S8]`。Preview 发布于 **2026-10-31**，仓库创建于 10-29。
 
-### 10.3 部署生态对比（截至 2026-11-23）
+### 9.3 部署生态对比（截至 2026-11-23）
 
 | 推理框架 | SenseNova Loop-9B | Inkling 2 Mini |
 |---------|-------------------|----------------|
@@ -1044,7 +1070,7 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 | 海光 DCU | Day-0 `[S14]` | – |
 | 摩尔线程 / 沐曦 / 昇腾 / 壁仞 / 昆仑芯 / 曦智 / 光本位 / 曦望 | Day-0（10 家以上）`[S4]` | – |
 
-### 10.4 关键术语表
+### 9.4 关键术语表
 
 | 术语 | 含义 |
 |------|------|
@@ -1063,8 +1089,11 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 | DSpark / MTP | 推测解码的 draft 机制；两家都有原生 draft `[S13][T9]` |
 | NVFP4 / MXFP8 | NVIDIA 4-bit 浮点格式 / Microscaling 8-bit 格式 `[T1]` |
 | Loop 静态展开 | 引擎把多遍循环展开成固定计算图（寒武纪做法）`[S5]` |
+| depth up-scaling / depth growth（层生长） | 复制已有层加深 + 继续预训练（SOLAR 的 DUS）；副本是**独立参数**，与循环的权重共享相对 `[A55][A52]` |
+| seam（接缝） | 复制 / 重排段与网络其余部分相接处；那里出现了训练时从未见过的输入分布 → 退化主因 `[A55][F4]` |
+| (i, j) 配置（RYS 记法） | 跑 0..j-1 后跳回 i 再跑到 N-1 → 层 i..j-1 被执行两遍；穷举 (i, j) = 零训练的"跨度 × 位置"扫描 `[F1]` |
 
-### 10.5 参考来源（全部带 URL）
+### 9.5 参考来源（全部带 URL）
 
 **SenseNova 一手 / 相关（S）**
 
@@ -1104,8 +1133,6 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 - `[T10]` Unsloth 本地部署指南（UD-Q4_K_XL 17.6 GB、硬件区间、专用 llama.cpp 构建） — <https://unsloth.ai/docs/models/inkling-2-mini>
 - `[T11]` Artificial Analysis：Inkling 2 Mini vs Qwen3.8-27B（$0.59/9.0 min vs $3.53/38.2 min）
   <https://artificialanalysis.ai/models/comparisons/inkling-2-mini-vs-qwen3-8-27b>
-- `[T12]` VentureBeat 报道（第三方）
-<https://venturebeat.com/technology/thinking-machines-wows-with-inkling-2-mini-looped-transformer-model-that-runs-locally-on-laptops>
 - `[T13]` ggml-org GGUF — <https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF>
 - `[T14]` TML Connectionism：端到端 4-bit 训练 — <https://thinkingmachines.ai/blog/end-to-end-4-bit-training/>
 
@@ -1132,30 +1159,20 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 - `[A11]` Towards Looped Models Done Right, Part I: Topology, Input Injection, Recurrent-State Design
   <https://arxiv.org/abs/2610.23036>
 - `[A12]` Sparse Layers are Critical to Scaling Looped Language Models — <https://arxiv.org/abs/2605.09165>
-- `[A13]` What Makes Recurrence Effective in Looped Language Models? — <https://arxiv.org/abs/2609.36636>
-- `[A14]` Allocating Recurrent Compute in Looped Language Models（MixerLoop） — <https://arxiv.org/abs/2608.18230>
 - `[A15]` Recency Is the Wrong Axis: Windowed Deepest-Plane KV Caching in Looped LMs
   <https://arxiv.org/abs/2610.34436>
 - `[A16]` Where KV-Cache Error Lives in Looped Language Models（Ouro / Huginn） — <https://arxiv.org/abs/2610.41825>
-- `[A17]` Cross-Loop Query Handoff in the Ouro Looped Language Models — <https://arxiv.org/abs/2610.34639>
 - `[A18]` What Sets the Serving Speed of Looped Language Models? — <https://arxiv.org/abs/2611.05150>
 - `[A19]` Attention Residuals（Kimi Team） — <https://arxiv.org/abs/2603.15031>
-- `[A20]` Late Entry in Looped Language Models — <https://arxiv.org/abs/2611.24576>
-- `[A21]` Enabling Dynamic Computation in Looped LMs — <https://arxiv.org/abs/2610.09013>
 - `[A22]` LoopVQ: Sub 1-bit KV Cache Quantization for Looped Transformers — <https://arxiv.org/abs/2611.05304>
 - `[A23]` LoopFill: Pipelined Multi-Token Speculative Decoding for Looped Transformers
   <https://arxiv.org/abs/2611.19649>
-- `[A24]` Adaptive Depth in Looped Transformers — <https://arxiv.org/abs/2607.20519>
-- `[A25]` How Much Gradient Does Truncated Backprop Lose in Looped Transformers? — <https://arxiv.org/abs/2610.28871>
-- `[A26]` LoopQ: Quantization for Looped Language Models — <https://arxiv.org/abs/2605.16343>
 - `[A27]` Hybrid Latent Attention for Looped Language Models — <https://arxiv.org/abs/2610.07940>
 - `[A28]` Monitoring latent reasoning in looped language models — <https://arxiv.org/abs/2610.18127>
 - `[A29]` On the Chain-of-Thought Monitorability of Looped Language Models — <https://arxiv.org/abs/2610.02741>
 - `[A30]` Think Fast: Estimating No-CoT Task-Completion Time Horizons — <https://arxiv.org/abs/2606.07157>
 - `[A31]` Reasoning Models Struggle to Control their Chains of Thought — <https://arxiv.org/abs/2603.05706>
 - `[A32]` Intelligence per Watt: Measuring Intelligence Efficiency of Local AI — <https://arxiv.org/abs/2511.07885>
-- `[A33]` Recurrent Looped Transformer — <https://arxiv.org/abs/2610.07591>
-- `[A34]` Quantizing Looped Transformers — <https://arxiv.org/abs/2609.30820>
 - `[A35]` How Much Is One Recurrence Worth? Iso-Depth Scaling Laws — <https://arxiv.org/abs/2604.21106>
 - `[A36]` Loop the Loopies!（Loopie，循环 MoE，等算力对照） — <https://arxiv.org/abs/2607.16051>
 - `[A37]` Nanbeige4.2-3B（3B 非嵌入参数 / 28T tokens / agentic） — <https://arxiv.org/abs/2607.22083>
@@ -1166,17 +1183,16 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 - `[A42]` STARS: Stabilizing Recurrent Dynamics for Test-Time Scalable Latent Reasoning
   <https://arxiv.org/abs/2605.26733>
 - `[A43]` LoopUS: Recasting Pretrained LLMs into Looped Latent Refinement Models — <https://arxiv.org/abs/2605.11011>
-- `[A44]` Improving Test-Time Scaling with Adaptive Looped Transformers（TaH²） — <https://arxiv.org/abs/2609.35748>
-- `[A45]` LoopFormer: Elastic-Depth Looped Transformers via Shortcut Modulation — <https://arxiv.org/abs/2602.11451>
-- `[A46]` From Growing to Looping: A Unified View of Iterative Computation in LLMs（ICML 2026）
+- `[A52]` From Growing to Looping: A Unified View of Iterative Computation in LLMs（ICML 2026）
   <https://arxiv.org/abs/2602.16490>
-- `[A47]` Eyal, Dershowitz & Bar：Layer Duplication in LLMs（EMNLP 2025 Findings）
-  <https://aclanthology.org/2025.findings-emnlp.967/>
-- `[A48]` Stacking Your Transformers: A Closer Look at Model Growth for Efficient LLM
+- `[A53]` Eyal, Dershowitz & Bar：Layer Duplication in LLMs（Findings of EMNLP 2025，
+  pp. 17797–17807；复制注意力层，最前几层重复 1–2 遍效果最好，不训练也涨分）
+  — <https://aclanthology.org/2025.findings-emnlp.967/>
+- `[A54]` Stacking Your Transformers: A Closer Look at Model Growth for Efficient LLM
   Pre-Training（对复制/堆叠层类生长方法的系统评测） — <https://arxiv.org/abs/2405.15319>
-- `[A49]` SOLAR 10.7B: Scaling LLMs with Simple yet Effective Depth Up-Scaling
+- `[A55]` SOLAR 10.7B: Scaling LLMs with Simple yet Effective Depth Up-Scaling
   （NAACL 2024 Industry；DUS 构造、seam 解释、H6 分数表） — <https://arxiv.org/abs/2312.15166>
-- `[A50]` How Depth Growth and Looping Shape In-Context Learning in Language Models
+- `[A56]` How Depth Growth and Looping Shape In-Context Learning in Language Models
   — <https://arxiv.org/abs/2610.31421>
 
 **前史：社区权重复制实验（F）**
@@ -1194,7 +1210,23 @@ draft 模型能把这些开销摊薄到多个 token 上。两家都给了原生 
 - `[F4]` ELYZA：Llama-3-ELYZA-JP-120B 与 Depth Up-Scaling 技术回顾（2024-11 日文 / 2025-01 英文；
   零训练 −3.7%、CPT 损失曲线、平均相邻层导致输出崩溃、MT-Bench 9.24 / Tasks-100 4.09）
   <https://zenn.dev/elyza/articles/7ece3e73ff35f4> ／ <https://zenn.dev/elyza/articles/b5384f5271ba88>；
-  GENIAC 成果公告（~150B tokens 日语 CPT、三个日语榜）<https://prtimes.jp/main/html/rd/p/000000053.000047565.html>
+  GENIAC 成果公告（~160B tokens 日语 CPT、三个日语榜）<https://prtimes.jp/main/html/rd/p/000000053.000047565.html>
+
+**延伸阅读**
+
+- A13 — What Makes Recurrence Effective in Looped Language Models? — <https://arxiv.org/abs/2609.36636>
+- A14 — Allocating Recurrent Compute in Looped Language Models（MixerLoop） — <https://arxiv.org/abs/2608.18230>
+- A17 — Cross-Loop Query Handoff in the Ouro Looped Language Models — <https://arxiv.org/abs/2610.34639>
+- A20 — Late Entry in Looped Language Models — <https://arxiv.org/abs/2611.24576>
+- A21 — Enabling Dynamic Computation in Looped LMs — <https://arxiv.org/abs/2610.09013>
+- A24 — Adaptive Depth in Looped Transformers — <https://arxiv.org/abs/2607.20519>
+- A25 — How Much Gradient Does Truncated Backprop Lose in Looped Transformers? — <https://arxiv.org/abs/2610.28871>
+- A26 — LoopQ: Quantization for Looped Language Models — <https://arxiv.org/abs/2605.16343>
+- A33 — Recurrent Looped Transformer — <https://arxiv.org/abs/2610.07591>
+- A34 — Quantizing Looped Transformers — <https://arxiv.org/abs/2609.30820>
+- A44 — Improving Test-Time Scaling with Adaptive Looped Transformers（TaH²） — <https://arxiv.org/abs/2609.35748>
+- A45 — LoopFormer: Elastic-Depth Looped Transformers via Shortcut Modulation — <https://arxiv.org/abs/2602.11451>
+- T12 — VentureBeat 报道（第三方） <https://venturebeat.com/technology/thinking-machines-wows-with-inkling-2-mini-looped-transformer-model-that-runs-locally-on-laptops>
 
 **文献聚合清单（第三方维护）**
 
