@@ -30,7 +30,7 @@ tags:
 
 - 给普通 transformer 加 loop 的通用机制(统一的层访问表 + 跨遍 carry + 加载期校验)
   **已全部合并进 llama.cpp 分支
-  [`snowyu/loop-shared-geometry`](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry)**,这是
+  [`snowyu/loop-shared-geometry`](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry)**;
   分支就是完整可用的实现;上游 feature request 见
   [#34081](https://github.com/ggml-org/llama.cpp/issues/34081)。
 - 在 Qwen3.5-0.8B(无任何 loop 张量的普通模型)上:硬循环(只重跑层、遍与遍之间不做
