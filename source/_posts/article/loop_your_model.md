@@ -37,7 +37,7 @@ tags:
   任何合并)T=2 造成 **PPL +22%**;冻结基座、只训 **0.42 MB** carry 参数、
   **480 步 ≈ 6 分钟**(2080 Ti),翻到 **−17.3%**;配对任务 +1.5…+2.8 pp;
   所有应当逐位一致的对照组都逐位成立——**机制层没有疑点**。
-- **但增益不属于 loop**:同预算 T=1 LoRA 买到 −27.0% 且零吞吐代价;推理类基准上
+- **增益真实但不是 loop 独有的**:同预算 T=1 LoRA 买到 −27.0% 且零吞吐代价;推理类基准上
   loop 声称的三个卖点(多步推理、token 效率、深度外推)没有一个能测出差异化优势;
   连"语料答案风格"这种非机制变量都被单独隔离了出来。
   发布这篇时的猜想是:**loop 若有差异化优势,决定变量是规模,不是小模型上的
@@ -151,10 +151,10 @@ cmake -B build && cmake --build build -j --target test-loop-geometry llama-perpl
 
 单张 RTX 2080 Ti。基座 100% 冻结,可训参数 = entry + 2 个 mixer +
 按遍索引的门表,共 28 张量 ≈ 0.42 MB。core `[8,16)`,mixers 在全注意力层,rank 8。
-下文"臂"指对照组里的一个固定配置;常跑的四臂是:stock、纯循环、
+下文"对照组"指配置矩阵里的一组固定参数;常跑的四组是:stock、纯循环、
 门清零 carrier、训好的 carrier。
 
-| 臂 | 全量 wikitext-2 test PPL | 备注 |
+| 对照组 | 全量 wikitext-2 test PPL | 备注 |
 | --- | ---: | --- |
 | stock | 16.908 | |
 | 硬循环 T=2(无 carry,不训) | 20.63 | +22%:多跑一遍不会自己变好 |
@@ -171,26 +171,26 @@ cmake -B build && cmake --build build -j --target test-loop-geometry llama-perpl
   超出训练过的遍数后,深度外推不坏,也不额外赚。
 - 窗口比容量重要:未训时损伤最大的宽头核 `[4,16)`,训完反而最优(−15.6%);
   多一个 mixer 比 rank 翻倍值钱。损伤来自缺少跨遍合并,不是参数容量不足。
-- 评测才是成本大头:训练 GPU 时间约 1 h,engine PPL 臂约 2 min/条,
-  HF 配对臂约 30 min/条,整轮(15 配置、106 条 engine 臂、7 条 HF 臂)墙钟约 8 h。
+- 评测才是成本大头:训练 GPU 时间约 1 h,engine PPL 对照约 2 min/条,
+  HF 配对对照约 30 min/条,整轮(15 配置、106 条 engine 对照、7 条 HF 对照)墙钟约 8 h。
 - 审计红线(`audit_runs.py`,终审 77/77 PASS):门清零逐位一致、无 carry 组必须劣化、
-  消融居中、跨 seed 符号一致;GSM8K 生成臂 1,319 题预测逐题 = stock。
+  消融居中、跨 seed 符号一致;GSM8K 生成对照 1,319 题预测逐题 = stock。
 
 ## 5. 主张层:四轮检验,全部对 loop 不利,如实记录
 
-检验纪律只有一条:**每个增益都要配一个同预算 T=1 LoRA 臂**——微调也能买到的东西,
-不算 loop 的卖点。三轮(知识侧、推理类基准、机制对照)全部按这条纪律跑。
+检验纪律只有一条:**每个增益都要配一个同预算 T=1 LoRA 对照组**——微调也能买到的东西,
+不算 loop 的卖点。四轮(知识侧、推理类基准、机制对照、后续轮次)全部按这条纪律跑。
 
-### 5.1 知识侧:同预算对照就赢了
+### 5.1 知识侧:carry 增益真实,但同预算 LoRA 同样买到
 
 同预算对照——冻结基座 + 普通 T=1 LoRA(零初始化,同数据/步数/seed,各自调 lr):
 
-| 臂 | 可训参数 | PPL 增益 |
+| 对照组 | 可训参数 | PPL 增益 |
 | --- | ---: | ---: |
 | loop carry T=2(480 步) | 104k | −17.3% |
 | T=1 LoRA(480 步) | 3.19M | **−27.0%** |
 
-推理侧初检(GSM8K 1,319 题、ARC-Challenge 1,172 题):GSM8K 各臂 9.1–9.6%,
+推理侧初检(GSM8K 1,319 题、ARC-Challenge 1,172 题):GSM8K 各配置 9.1–9.6%,
 全在地板噪声内;ARC-Challenge +1.4…+1.8 pp,但与知识侧同量级;
 token 效率为负信号(mean tok/solved 77.3 → 80.1)。GSM8K 在 0.8B 上是地板,
 测不了增益——这直接催生了下一轮的推理类电池。
@@ -199,7 +199,7 @@ token 效率为负信号(mean tok/solved 77.3 → 80.1)。GSM8K 在 0.8B 上是�
 
 在 engine 生成路径(llama-server)上跑全量电池:svamp 1000、GSM8K 1319、
 自合成 p-hop induction p1..6(depth 剂量-响应轴)、addition/comparison 饱和对照;
-raw 补全与原生 chat 模板各一轮;逐题记答案 sha1,门清零臂与 stock 逐题逐位相等
+raw 补全与原生 chat 模板各一轮;逐题记答案 sha1,门清零配置与 stock 逐题逐位相等
 作为契约红线自动断言(§2 的不变式就此延伸到生成路径)。
 
 | 卖点 | 测量(0.8B,Q8) | 判定 |
@@ -217,7 +217,7 @@ raw 补全与原生 chat 模板各一轮;逐题记答案 sha1,门清零臂与 st
 电池负结果后还剩两条内部嫌疑,各用一轮对照关掉:
 
 - **随机 T 训练配方**(训练时 T∈{2,3,4} 随机,可能教不出"多趟精化"只会鲁棒)。
-  改成固定 T=4 训练再评测:T2/T4 两臂 = 85/88(p1)、12/13(p6),与随机 T 配方同形。
+  改成固定 T=4 训练再评测:T2/T4 两组 = 85/88(p1)、12/13(p6),与随机 T 配方同形。
   **嫌疑排除——监督训练只教得出对 T 的鲁棒,教不出多趟精化**,这条路封死。
 - **语料答案风格**(chat 轮里,数据集平文答案微调后 LoRA 反而**低于 stock 12.5pp**:
   37.2 vs 49.7——CE 把基座原生 markdown-CoT 覆写成了数据集风格)。语料换成基座自己
@@ -244,7 +244,7 @@ raw 补全与原生 chat 模板各一轮;逐题记答案 sha1,门清零臂与 st
 - **文献成分复现(M10,0.8B LM 语料)**:每遍独立零初始化低秩 delta bank
   (Relaxed-Recursive 形态,即引擎契约 `lora_{a,b,pass,rem}` 的 HF 侧对位)+
   训练期遍数爬坡 2→8。holdout NLL 遍数梯上**首次做到 T2→T8 全程不劣化**
-  (±0.4%,T=8 相对 carry 臂 −1.3%),且课程臂 T1 塌方(3.64 → 5.48/8.65)——
+  (±0.4%,T=8 相对 carry 配置 −1.3%),且课程配置 T1 塌方(3.64 → 5.48/8.65)——
   "模型需要环"签名在微预算即复现;但"越深越好"仍未出现(净 −0.1%)。
 - **文献对照**:拿到正向结果的配方(Retrofitted Recurrence、Relaxed Recursive、
   UpLoop/LoopRes、HRM/CGAR)清一色是**全参数继续训练 + recurrence 课程(爬到
@@ -277,7 +277,7 @@ M7 的 b2 34→35 = 已会系统内深度可买)。这条边界不是失败,是�
    recurrence 课程(训练期把平均遍数爬到 ~32)+ input injection + 截断 BPTT,
    token 量是硬门槛——单卡撑不起完整版;撑得起的是成分复现(M10 已做一半:
    per-step LoRA + 课程在 0.8B/2000 步就复现"加遍数不伤"与"T1 塌方(环依赖)",
-   缺"越深越好",缺的是 token 量)。零训练臂仍免费先行:`fixed` carry 扫
+   缺"越深越好",缺的是 token 量)。零训练组仍免费先行:`fixed` carry 扫
    `carry_gain` + 带 MTP/drafter 的接受率漂移,纯评测就能回答"不训练能不能
    直接用 loop"。
 2. **MoE 的 carry 训练。** 引擎几何已在 MoE 上实证(`qwen4exp` 同时启用
@@ -309,32 +309,32 @@ M7 的 b2 34→35 = 已会系统内深度可买)。这条边界不是失败,是�
 1. 检出分支编译(`-DLLAMA_BUILD_TESTS=ON`),跑 `test-loop-geometry` 确认工具链。
 2. 选窗口:跳过头尾、循环中段;hybrid attention 架构里让窗口落在同型注意力层上。
    `--override-kv` 扫窗口 × T,同语料(≥64 KB)比 ppl。
-3. 训练前自检三臂(零成本):纯 loop 能跑但变差;`fixed`+`gain=0` **逐位 = stock**;
+3. 训练前自检三组(零成本):纯 loop 能跑但变差;`fixed`+`gain=0` **逐位 = stock**;
    `fixed`+`gain=1` **逐位 = 纯 loop**。任何一条不成立先停下排查。
 4. 训练:torch 侧冻结基座、只训 carry 参数;carry 的合并操作按引擎的 ggml
    操作序列对齐(entry / mixer / blend 与门索引约定在分支的
    `build_loop_entry` / `build_loop_mixer` / `build_loop_blend` 里,
    trainer 只需精确复现这几个操作)。
-5. 四臂:`stock_t1` / `anchor_only`(门清零,必须逐位 = stock)/ `trained_tN` /
+5. 四组对照:`stock_t1` / `anchor_only`(门清零,必须逐位 = stock)/ `trained_tN` /
    未训 `loop_tN`。判据:`trained > anchor_only` 且 `trained > stock`。
-6. 生成臂的契约:逐题答案 sha1,`anchor_only` 与 stock 逐题逐位相等,由脚本自动
+6. 生成组的契约:逐题答案 sha1,`anchor_only` 与 stock 逐题逐位相等,由脚本自动
    断言而非人眼比对;需要 greedy + 单 slot(并发批处理有归约噪声,逐位不可复现)。
 7. 报告要素:后端与量化、语料 sha256 与大小、窗口与 T 范围、可训参数与步数、
-   四臂表、**配对**任务增量、门清零恒等是否成立。缺一项按噪声处理。
+   四组对照表、**配对**任务增量、门清零恒等是否成立。缺一项按噪声处理。
 
 ## 8. 坑(按代价排序)
 
-- **跨后端不可比**:同一 arm 在 CPU 与 CUDA 上 PPL 差 ~1e-3,小语料上符号都会翻。
-  只在同一 build 内比 arm;语料 ≥64 KB。
+- **跨后端不可比**:同一配置在 CPU 与 CUDA 上 PPL 差 ~1e-3,小语料上符号都会翻。
+  只在同一 build 内比;语料 ≥64 KB。
 - **小模型 acc = 能力 × 模板服从度**:同一数据换模板差 3 倍。评测前做模板标定,
   全部臂(含对照)逐字节共用胜出模板;先杀 verifier 再谈能力。
 - **语料答案风格必须匹配基座的后训练分布**:否则微调把原生 CoT 覆写成数据集风格,
   在 chat 评测上整体回归(−12.5pp);风格增益还是格式绑定的。
 - **逐位契约要单 slot greedy**:多 slot 并发批处理(llama-server `--parallel`)
-  有归约噪声,文本逐位不可复现(acc 稳定);契约臂必须 workers=1。
+  有归约噪声,文本逐位不可复现(acc 稳定);契约组必须 workers=1。
 - **语料太小的 bench 测的是加载时间**,不是吞吐。
 - **大 PLE / 外部分片会被 offload 爆显存**:bench 加 `-ot per_layer_token_embd=CPU`。
-- **连续两个臂**:上一进程显存未归还,第二个必 OOM;臂间等 `nvidia-smi` 落回 <1 GB。
+- **连续两个配置**:上一进程显存未归还,第二个必 OOM;配置间等 `nvidia-smi` 落回 <1 GB。
 - **greedy 文本跨进程不可复现**(cuBLAS 选核):对拍走 logits / `--save-all-logits`。
 - master 上 loop 键可能被静默忽略;分支把它变成加载错误——**加载失败是预期行为**。
 - 显存先看 `llama-fit-params` 的 `free` 列(有无他人占卡),不要手给 `-ngl`。
