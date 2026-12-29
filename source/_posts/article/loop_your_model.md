@@ -1,7 +1,7 @@
 ---
 author: riceball
 title: 把普通模型 loop 化:机制、小模型检验与开放问题
-desc: '通用 loop 机制(统一的层访问表 + 跨遍 carry + 加载期校验)已全部合入 snowyu/loop-shared-geometry 分支;Qwen3.5-0.8B 冻结基座训 0.42 MB carry 参数、6 分钟,PPL 从 +22% 损伤翻到 −17.3%,门清零的 carrier 与原模型逐位一致;但同预算 T=1 LoRA 更优;后续补上 9B 同预算对照、换符号/深度/逐遍监督各轮与文献成分复现:"决定变量是规模"被证伪——决定性的是训练 regime,后训练微预算买不到深度,文献赢家配方(全参数+课程+海量 token)在预算外约五个数量级;MoE carry 训练与草稿模型同步仍是空白'
+desc: '通用 loop 机制(统一的层访问表 + 跨遍 carry + 加载期校验)已全部合入 [snowyu/loop-shared-geometry](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry) 分支;Qwen3.5-0.8B 冻结基座训 0.42 MB carry 参数、6 分钟,PPL 从 +22% 损伤翻到 −17.3%,门清零的 carrier 与原模型逐位一致;但同预算 T=1 LoRA 更优;后续补上 9B 同预算对照、换符号/深度/逐遍监督各轮与文献成分复现:"决定变量是规模"被证伪——决定性的是训练 regime,后训练微预算买不到深度,文献赢家配方(全参数+课程+海量 token)在预算外约五个数量级;MoE carry 训练与草稿模型同步仍是空白'
 date: 2026-12-23 11:00:00+08:00
 category:
   - Thinking
@@ -30,7 +30,7 @@ tags:
 
 - 给普通 transformer 加 loop 的通用机制(统一的层访问表 + 跨遍 carry + 加载期校验)
   **已全部合并进 llama.cpp 分支
-  [`snowyu/loop-shared-geometry`](https://github.com/ggml-org/llama.cpp/tree/snowyu/loop-shared-geometry)**,
+  [`snowyu/loop-shared-geometry`](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry)**,这是
   分支就是完整可用的实现;上游 feature request 见
   [#34081](https://github.com/ggml-org/llama.cpp/issues/34081)。
 - 在 Qwen3.5-0.8B(无任何 loop 张量的普通模型)上:硬循环(只重跑层、遍与遍之间不做
@@ -52,7 +52,7 @@ tags:
 
 ## 1. 机制放在哪,上游进度如何
 
-分支 `snowyu/loop-shared-geometry` 上,机制主体全部合并:统一的层访问表、跨遍 carry、
+分支 [`snowyu/loop-shared-geometry`](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry) 上,机制主体全部合并:统一的层访问表、跨遍 carry、
 pass-gated LoRA、加载期校验、saver 修复、`llama-bench` 的分片与键支持,
 各 PR 从它切出;分支 tip 已 push,分支页就是最新实现。上游合入进度(截至 2026-12-29):
 
@@ -66,7 +66,7 @@ pass-gated LoRA、加载期校验、saver 修复、`llama-bench` 的分片与键
   [#34455](https://github.com/ggml-org/llama.cpp/pull/34455)(按需读取的权重单独入账,
   把 PLE/外部分片的显存账算清)也在排。
 - llama.cpp 的 PR 纪律是不重复开 PR、同时最多两个 open——链条只能排队。
-  **在链条落地之前,loop-shared-geometry 分支就是正统实现,直接用分支即可。**
+  **在链条落地之前,[`snowyu/loop-shared-geometry`](https://github.com/snowyu/llama.cpp/tree/snowyu/loop-shared-geometry) 分支就是正统实现,直接用分支即可。**
 
 顺带一提,不碰代码也能扫遍数:in-tree 的 loop 架构
 (`inkling2_loop` / `nanbeige` / `metis16` / `hrm_text`)都吃这个参数:
