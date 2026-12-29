@@ -138,7 +138,7 @@ cmake -B build && cmake --build build -j --target test-loop-geometry llama-perpl
   -f wiki.test.raw -ngl 99 \
   --override-kv qwen35.loop.start=int:8,qwen35.loop.end=int:16,qwen35.loop.count=int:2,qwen35.loop.carry_kind=str:flat,qwen35.loop.gate_rank=int:8,qwen35.loop.bank_rows=int:7
 
-# 吞吐臂用同一套事实:分支的 llama-bench 认 --shard / --override-kv
+# 吞吐对照用同一套事实:分支的 llama-bench 认 --shard / --override-kv
 ./build/bin/llama-bench -m Qwen3.5-0.8B-Q8_0.gguf \
   --override-kv qwen35.loop.start=int:8,qwen35.loop.end=int:16,qwen35.loop.count=int:2
 ```
@@ -233,8 +233,10 @@ raw 补全与原生 chat 模板各一轮;逐题记答案 sha1,门清零臂与 st
   (−17.3% vs −20.8%)在 9B 完整复现——**规模不改变结论,两个规模的符号都在
   LoRA 一侧**。"决定变量是规模"就此证伪。
 - **符号与深度轴(M4–M8b,9B)**:换符号(AB 对,BPE 安全重测)、换进制(八进制)
-  全负;二进制深度外推的表现**跟着教过的数位分布走**——把课程加深到 5–7 位,
-  未见过的 8–9 位反而更差(11/36 → 7/36)。carry 绑定教过的符号系统。
+  全负;二进制深度外推跟着教过的数位分布走——课程加深到 5–7 位,未见过的
+  8–9 位反而更差(11/36 → 7/36)。这两轮把 loop 的能力边界划清了:
+  **它不能把基座不会的东西变会,也不能举一反三;只能在基座已会的符号系统里,
+  用多遍重读买深度**(M7:同一 carry,b2 34→35 acc,T2→T3)。
 - **逐遍监督(M9,0.8B/9B,即 §6.4 点名要换的旋钮)**:每遍零初始化 exit 头 bank
   + 独立 lr。头能拟合训练题面(exit loss 从随机 ln26 降到 0.74),但 holdout 逐遍
   读出全部贴近随机——**跨遍状态不在新实例上编码下一跳**;微预算判负。
@@ -257,6 +259,11 @@ loop carry 相对同预算 T=1 LoRA 没有可测的差异化优势。**机制层
 全部恒等式与消融红线在 engine 生成路径、双训练域上逐位复现。这不推翻出厂
 looped 模型上的发表结果(不同规模、不同训练时机),但把"0.8B 也能见 loop
 差异化"这条路用干净对照封死了。
+
+主张层由此有了正面形状——**loop 的能力边界**:它不能把基座不会的东西变会,
+也不能举一反三;只能在基座已会的符号系统里,对需要多步骤推理才能得到结果的题,
+用多遍重读买深度(M4–M8b 的换符号/进制全负 = "变不会为会"与"举一反三"出局;
+M7 的 b2 34→35 = 已会系统内深度可买)。这条边界不是失败,是机制的真实形状。
 
 原猜想"决定变量是规模(与预训练期循环)"已被 9B 对照证伪(§5.4),修正为
 **决定变量是训练 regime**:后训练微预算下 0.8B 与 9B 同形;正向结果发生在
