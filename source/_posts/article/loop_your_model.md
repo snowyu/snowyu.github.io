@@ -230,7 +230,7 @@ cmake -B build && cmake --build build -j --target test-loop-geometry llama-perpl
 token 效率为负信号(mean tok/solved 77.3 → 80.1)。GSM8K 在 0.8B 上是地板,
 测不了增益——这直接催生了下一轮的推理类基准测试。
 
-### 5.2 推理类基准(Qwen3.5-0.8B):三个声称优势没有一个测出差异化
+### 5.2 推理类基准(Qwen3.5-0.8B):三个声称优势没有能测出差异化
 
 在 engine 生成路径(llama-server)上跑全量评测集(一组标准推理题:svamp / GSM8K 都是数学应用题集;
 自合成 p-hop induction = 考察多跳记忆的任务:p1 最简单、p6 最难,难度随跳数递增
